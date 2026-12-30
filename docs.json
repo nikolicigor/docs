@@ -27,7 +27,8 @@
             "pages": [
               "embedded-importers/overview",
               "embedded-importers/react-sdk",
-              "embedded-importers/configuration"
+              "embedded-importers/configuration",
+              "embedded-importers/upgrade-to-1-0"
             ]
           },
           {

@@ -1,296 +1,260 @@
 ---
 title: "React SDK"
-description: "Integrate FileFeed importers into your React applications"
+description: "Install @filefeed/react and handle the imported rows"
 ---
 
-# React Embedding
+This page describes `@filefeed/react` 1.0. Coming from 0.x? Read [Upgrade to 1.0](/embedded-importers/upgrade-to-1-0).
 
-> Embed FileFeed in React applications
-
-Embed FileFeed in your React application using our React SDK. This provides React components and hooks for seamless data import, mapping, validation, and transformation.
-
-## Installation
+## Install
 
 ```bash
 npm install @filefeed/react
 ```
 
-## Basic Implementation
+There is no stylesheet to import and no provider to add.
 
-### 1. Wrap Your App
+## Open the importer in a modal
 
-Wrap your application with the `FilefeedProvider`:
-
-```jsx
-import { FilefeedProvider } from "@filefeed/react";
-
-function App() {
-  return (
-    <FilefeedProvider>
-      <YourApp />
-    </FilefeedProvider>
-  );
-}
-```
-
-### 2. Add Import Interface
-
-Use the `FilefeedWorkbook` component to create a data import interface:
-
-```jsx
-import { FilefeedWorkbook } from "@filefeed/react";
-
-function YourComponent() {
-  const config = {
-    name: "My Data Import",
-    sheets: [
-      {
-        name: "Users",
-        slug: "users",
-        fields: [
-          { key: "email", type: "email", label: "Email", required: true },
-          { key: "name", type: "string", label: "Name", required: true },
-        ],
-      },
-    ],
-  };
-
-  const handleImportComplete = (data) => {
-    console.log('Import completed:', data);
-  };
-
-  return (
-    <div>
-      <h1>Welcome to our app</h1>
-      <FilefeedWorkbook
-        config={config}
-        events={{ onWorkbookComplete: handleImportComplete }}
-      />
-    </div>
-  );
-}
-```
-
-### 3. Configure Your Import
-
-Set up your data schema and import preferences. No additional credentials required for basic usage.
-
-For configuration options, see [Configuration](./configuration).
-
-## Complete Example
-
-<Note>
-  The example below will create a workbook with a contacts sheet. Users can upload CSV/Excel files or manually enter data.
-</Note>
-
-```jsx
-import React from "react";
-import { FilefeedProvider, FilefeedWorkbook } from "@filefeed/react";
-
-function ImportComponent() {
-  const config = {
-    name: "Contact Import",
-    sheets: [
-      {
-        name: "Contacts",
-        slug: "contacts",
-        fields: [
-          { key: "name", type: "string", label: "Name", required: true },
-          { key: "email", type: "email", label: "Email", required: true },
-          { key: "phone", type: "string", label: "Phone" },
-        ],
-      },
-    ],
-  };
-
-  const handleImportComplete = (data) => {
-    console.log(`Imported ${data.length} contacts`);
-    // Process your data here
-  };
-
-  return (
-    <FilefeedWorkbook
-      config={config}
-      events={{ onWorkbookComplete: handleImportComplete }}
-    />
-  );
-}
-
-function App() {
-  return (
-    <FilefeedProvider>
-      <div>
-        <h1>My Application</h1>
-        <ImportComponent />
-      </div>
-    </FilefeedProvider>
-  );
-}
-
-export default App;
-```
-
-## Configuration Options
-
-For all configuration options including custom transforms, validations, and advanced settings, see [Advanced Configuration](./advanced-configuration).
-
-## Using Workbook Component
-
-For more control, you can use the `FilefeedWorkbook` component directly with custom configuration:
-
-```jsx
-import { FilefeedProvider, FilefeedWorkbook } from "@filefeed/react";
-
-const workbookConfig = {
-  name: "Advanced Import",
-  sheets: [
-    {
-      name: "Products",
-      slug: "products",
-      fields: [
-        { key: "sku", type: "string", label: "SKU", required: true, unique: true },
-        { key: "name", type: "string", label: "Product Name", required: true },
-        { key: "price", type: "number", label: "Price", required: true },
-        { key: "category", type: "string", label: "Category" },
-      ],
-    },
-  ],
-};
-
-function App() {
-  return (
-    <FilefeedProvider>
-      <FilefeedWorkbook config={workbookConfig} theme="light" />
-    </FilefeedProvider>
-  );
-}
-```
-
-## Creating New Workbooks
-
-To create a new Workbook each time:
-
-1. Add a `workbook` configuration object with sheets and fields
-2. Optionally configure custom transforms and validations
-3. Set up event handlers for data processing
-
-```jsx
-import { FilefeedProvider, FilefeedWorkbook } from "@filefeed/react";
-
-const workbookConfig = {
-  name: "User Import",
-  sheets: [
-    {
-      name: "Users",
-      slug: "users",
-      fields: [
-        { key: "email", type: "email", label: "Email", required: true, unique: true },
-        { key: "firstName", type: "string", label: "First Name", required: true },
-        { key: "lastName", type: "string", label: "Last Name", required: true },
-        { key: "department", type: "string", label: "Department" },
-      ],
-    },
-  ],
-};
-
-function App() {
-  return (
-    <FilefeedProvider>
-      <FilefeedWorkbook config={workbookConfig} />
-    </FilefeedProvider>
-  );
-}
-```
-
-For detailed workbook configuration, see the [Workbook Configuration Reference](./workbook-configuration).
-
-## Using Hooks for Advanced Control
-
-For more advanced control, you can use the `useFilefeed` hook:
-
-```jsx
-import { FilefeedProvider, useFilefeed } from "@filefeed/react";
-
-function ImportButton() {
-  const { openPortal, closePortal } = useFilefeed();
-
-  const handleImport = () => {
-    openPortal();
-  };
-
-  return (
-    <div>
-      <button onClick={handleImport}>Import Data</button>
-      <button onClick={closePortal}>Close Import</button>
-    </div>
-  );
-}
-
-function App() {
-  return (
-    <FilefeedProvider>
-      <ImportButton />
-    </FilefeedProvider>
-  );
-}
-```
-
-This approach allows you to:
-
-* Control the import interface programmatically
-* Add custom event listeners and data processing
-* Integrate with your existing UI components
-
-For complete integration examples, see [Integration Examples](./integration-examples).
-
-## TypeScript Support
-
-The React SDK includes full TypeScript support:
+`FilefeedSheet` is the importer in a modal. `useFilefeed` opens and closes it.
 
 ```tsx
-import { FilefeedProvider, FilefeedWorkbook, CreateWorkbookConfig } from "@filefeed/react";
+import { FilefeedSheet, useFilefeed } from "@filefeed/react";
 
-interface Props {
-  onDataImported?: (data: any[]) => void;
-}
+const contacts = {
+  name: "Import contacts",
+  slug: "contacts",
+  fields: [
+    { key: "name", label: "Full name", type: "string", required: true },
+    { key: "email", label: "Email", type: "email", required: true, unique: true },
+    { key: "signedUp", label: "Signed up", type: "date" },
+    { key: "seats", label: "Seats", type: "number" },
+  ],
+} as const;
 
-function ImportComponent({ onDataImported }: Props) {
-  const config: CreateWorkbookConfig = {
-    name: "TypeScript Import",
-    sheets: [
-      {
-        name: "Data",
-        slug: "data",
-        fields: [
-          { key: "id", type: "string", label: "ID", required: true },
-          { key: "value", type: "number", label: "Value" },
-        ],
-      },
-    ],
-  };
+export function ImportContacts() {
+  const { openPortal } = useFilefeed();
 
   return (
-    <FilefeedWorkbook
-      config={config}
-      events={{ onWorkbookComplete: onDataImported }}
-    />
+    <>
+      <button onClick={openPortal}>Import contacts</button>
+      <FilefeedSheet
+        config={contacts}
+        onSubmit={async ({ rows }) => {
+          const res = await fetch("/api/contacts/import", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(rows),
+          });
+          if (!res.ok) throw new Error("The contacts could not be saved. Please try again.");
+        }}
+      />
+    </>
   );
 }
 ```
 
-## Next Steps
+`rows` is typed from your fields. Here it is `{ name: string; email: string; signedUp: string | null; seats: number | null }[]`.
 
-* **Advanced Configuration**: [Custom transforms, validations, and advanced options](./advanced-configuration)
-* **Package Documentation**: See [@filefeed/react documentation](https://www.npmjs.com/package/@filefeed/react)
+### Props of `FilefeedSheet`
 
-## Quick Links
+| Prop | Description |
+| --- | --- |
+| `config` | `name`, `slug` and `fields`. See [Configuration](/embedded-importers/configuration). |
+| `onSubmit` | Receives `{ rows, slug, chunkIndex, totalChunks }`. Called once with all rows, unless `processing.chunkSize` is set. |
+| `onRecordHook` | Runs on every row before `onSubmit`. |
+| `autoCloseOnComplete` | Close after a successful submit. Default `true`. |
+| `processing` | [Processing options](/embedded-importers/configuration#processing-options). |
+| `transformRegistry`, `validationRegistry` | Your own [transforms](/embedded-importers/configuration#transforms) and [rules](/embedded-importers/configuration#custom-rules). |
+| `events` | [Events](#events), except the ones about submitting rows. |
+| `theme` | `"light"` (default) or `"dark"`. |
+| `aiColumnSuggestEndpoint`, `aiSuggestEndpoint` | Your endpoints for [AI suggestions](/embedded-importers/configuration#ai-suggestions). |
 
-<Card title="Advanced Configuration" icon="gear" href="/advanced-configuration">
-  Custom transforms, validations, and advanced options
-</Card>
+### Change rows before they are submitted
 
-## Example Projects
+```tsx
+import { FilefeedSheet } from "@filefeed/react";
 
-<Card title="React Boilerplate" icon="github" href="https://github.com/filefeed/create-filefeed-react">
-  Complete React application with FileFeed embedding - ready to run example
+const people = {
+  name: "Import people",
+  slug: "people",
+  fields: [
+    { key: "firstName", type: "string", required: true },
+    { key: "lastName", type: "string", required: true },
+  ],
+} as const;
+
+export const ImportPeople = () => (
+  <FilefeedSheet
+    config={people}
+    onRecordHook={(record) => {
+      record.set("lastName", record.get("lastName").toUpperCase());
+    }}
+    onSubmit={({ rows }) => console.log(rows)}
+  />
+);
+```
+
+### More than one importer on a page
+
+`openPortal` opens every sheet inside the same `FilefeedProvider`, or every sheet without one. With several importers, give each its own provider:
+
+```tsx
+import { FilefeedProvider, FilefeedSheet, useFilefeed } from "@filefeed/react";
+import type { Filefeed } from "@filefeed/react";
+
+function OpenButton({ children }: { children: string }) {
+  const { openPortal } = useFilefeed();
+  return <button onClick={openPortal}>{children}</button>;
+}
+
+const users: Filefeed.SheetConfig = { name: "Import users", slug: "users", fields: [{ key: "email", type: "email", required: true }] };
+const orders: Filefeed.SheetConfig = { name: "Import orders", slug: "orders", fields: [{ key: "sku", type: "string", required: true }] };
+
+export const Importers = () => (
+  <>
+    <FilefeedProvider>
+      <OpenButton>Import users</OpenButton>
+      <FilefeedSheet config={users} onSubmit={({ rows }) => console.log(rows)} />
+    </FilefeedProvider>
+    <FilefeedProvider>
+      <OpenButton>Import orders</OpenButton>
+      <FilefeedSheet config={orders} onSubmit={({ rows }) => console.log(rows)} />
+    </FilefeedProvider>
+  </>
+);
+```
+
+## Put the importer inside a page
+
+`FilefeedWorkbook` is the same importer without the modal. It takes its options in `config` and reports through `events`.
+
+```tsx
+import { FilefeedWorkbook } from "@filefeed/react";
+import type { CreateWorkbookConfig } from "@filefeed/react";
+
+const config: CreateWorkbookConfig = {
+  name: "Contacts",
+  sheets: [
+    {
+      name: "Contacts",
+      slug: "contacts",
+      fields: [
+        { key: "name", label: "Full name", type: "string", required: true },
+        { key: "email", label: "Email", type: "email", required: true, unique: true },
+      ],
+    },
+  ],
+};
+
+export const ContactsImport = () => (
+  <FilefeedWorkbook
+    config={config}
+    events={{
+      onWorkbookComplete: async (rows) => {
+        const res = await fetch("/api/contacts/import", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(rows.map((row) => row.data)),
+        });
+        if (!res.ok) throw new Error("The contacts could not be saved. Please try again.");
+      },
+    }}
+  />
+);
+```
+
+`sheets` is a list, but the importer uses the first sheet only.
+
+`onWorkbookComplete` receives `DataRow` objects: `{ id, data, errors, isValid }`. The values are in `data`.
+
+## Events
+
+Pass these in `events`.
+
+| Event | When |
+| --- | --- |
+| `onDataImported(data)` | The file was read. |
+| `onStepChange(step)` | The user is on `"import"`, `"mapping"` or `"review"`. Also fires once at the start. |
+| `onMappingChanged(mapping)` | A column was matched to another field. |
+| `onAiMappingStateChange(pending)` | The AI column request started or ended. |
+| `onMetadataRowDetected(info)` | A row of instructions was removed. Needs `autoDetectMetadataRow`. |
+| `onValidationComplete(errors)` | The whole file was validated. |
+| `onSubmitStart()` | The user pressed Submit. |
+| `onWorkbookComplete(rows)` | All rows, in one call. Not called when `onSubmitChunk` is set. |
+| `onSubmitChunk({ rows, chunkIndex, totalChunks })` | Rows in batches. |
+| `onSubmitComplete()` | Everything was submitted. |
+| `onReset()` | The importer went back to the first step. |
+| `onError({ type, message, originalError })` | Reading, processing or submitting failed. The user sees the same message. |
+
+`FilefeedSheet` handles `onWorkbookComplete` and `onSubmitChunk` for you through `onSubmit`.
+
+## When saving fails
+
+Return a promise from `onSubmit`, `onWorkbookComplete` or `onSubmitChunk`. If it rejects, the importer shows the message of the error, stays open and keeps the data, so the user can try again.
+
+`fetch` does not reject on a 4xx or 5xx response. Check `res.ok` and throw, as in the examples above.
+
+## Send large files in batches
+
+Set `chunkSize` to receive the rows in several calls. Each call waits for the one before it.
+
+```tsx
+import { FilefeedSheet } from "@filefeed/react";
+
+const products = {
+  name: "Import products",
+  slug: "products",
+  fields: [{ key: "sku", type: "string", required: true, unique: true }],
+} as const;
+
+export const ImportProducts = () => (
+  <FilefeedSheet
+    config={products}
+    processing={{ chunkSize: 1000 }}
+    onSubmit={async ({ rows, chunkIndex, totalChunks }) => {
+      const res = await fetch("/api/products/import", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ rows, chunkIndex, totalChunks }),
+      });
+      if (!res.ok) throw new Error("Some products could not be saved.");
+    }}
+  />
+);
+```
+
+A batch that fails is sent once more. If it fails again the user sees the error, and pressing Submit continues from that batch. A batch can therefore arrive twice, so make your endpoint safe to call again with the same rows.
+
+## Control the workbook from your code
+
+```tsx
+import { useRef } from "react";
+import { FilefeedWorkbook } from "@filefeed/react";
+import type { CreateWorkbookConfig, FilefeedWorkbookRef } from "@filefeed/react";
+
+export function Importer({ config }: { config: CreateWorkbookConfig }) {
+  const workbook = useRef<FilefeedWorkbookRef>(null);
+  return (
+    <>
+      <button onClick={() => workbook.current?.reset()}>Start over</button>
+      <FilefeedWorkbook ref={workbook} config={config} />
+    </>
+  );
+}
+```
+
+| Method | Description |
+| --- | --- |
+| `hasData()` | `true` once there is data that was not submitted. |
+| `reset()` | Clear everything and go back to the first step. |
+| `cancelProcessing()` | Stop processing the current file. |
+
+## Next.js
+
+The package is marked as client code, so you can render `FilefeedWorkbook` from a server component. Files that use `useFilefeed` or pass functions such as `onSubmit` need `"use client"` at the top.
+
+## Example project
+
+<Card title="React starter" icon="github" href="https://github.com/filefeed/create-filefeed-react">
+  A small React app with the importer set up.
 </Card>

@@ -1,61 +1,47 @@
 ---
 title: "Overview"
-description: "Learn about FileFeed's embedded importers and how they work"
+description: "Add a CSV and Excel importer to your React app"
 ---
 
-## What are Embedded Importers?
+The embedded importer is a React component. Your users upload a file, match its columns to your fields, fix what is wrong in a grid, and your code receives clean, typed rows.
 
-Embedded Importers allow you to integrate file import functionality directly into your web applications. Instead of redirecting users to external pages, you can provide a seamless file import experience within your own UI.
+It is free, runs in the browser and needs no account or API key. The file is read on the user's device. Nothing is sent to FileFeed.
 
-## Key Benefits
+## How it works
+
+<Steps>
+  <Step title="Upload">
+    The user drops a `.csv`, `.tsv`, `.txt`, `.xlsx` or `.xls` file, or types and pastes rows by hand. The delimiter and text encoding are detected.
+  </Step>
+  <Step title="Map columns">
+    Headers are matched to your fields automatically. The user can change any match and choose a transform.
+  </Step>
+  <Step title="Review and fix">
+    Every row is validated. The user edits cells in place, filters rows with errors, and replaces values that are not allowed.
+  </Step>
+  <Step title="Submit">
+    Your function receives the rows, typed from your config. If saving fails, the user sees why and keeps their data.
+  </Step>
+</Steps>
+
+## Requirements
+
+- React 18 or 19
+- TypeScript 5.0 or later, if you use TypeScript
+
+There are no versions for other frameworks.
+
+## Embedded importer or automated flow?
+
+Use the importer when a person in your app has a file and can fix it on the spot. Use [Automated Flows](/automated-flows/overview) when another system sends you files on a schedule and nobody is watching.
+
+## Next steps
 
 <Columns cols={2}>
-  <Card
-    title="Seamless Integration"
-    icon="link"
-  >
-    Keep users in your application with native-feeling file import components.
+  <Card title="React SDK" icon="react" href="/embedded-importers/react-sdk">
+    Install it and import your first file.
   </Card>
-  <Card
-    title="Customizable UI"
-    icon="palette"
-  >
-    Style the importers to match your application's design system.
-  </Card>
-  <Card
-    title="Real-time Processing"
-    icon="bolt"
-  >
-    Process files immediately as they're uploaded with live progress updates.
-  </Card>
-  <Card
-    title="Multiple Formats"
-    icon="file"
-  >
-    Support for CSV, Excel, JSON, XML, and many other file formats.
+  <Card title="Configuration" icon="gear" href="/embedded-importers/configuration">
+    Fields, validation, transforms, options and styling.
   </Card>
 </Columns>
-
-## How it Works
-
-1. **Install the SDK** - Add the FileFeed SDK to your project
-2. **Configure the Importer** - Set up the importer with your API key and preferences
-3. **Embed the Component** - Add the importer component to your React application
-4. **Handle Results** - Process the imported data in your application
-
-## Supported Platforms
-
-- **React** - Full SDK with hooks and components
-- **Vue** - Coming soon
-- **Angular** - Coming soon
-- **Vanilla JavaScript** - Basic integration support
-
-## Next Steps
-
-<Card
-  title="React SDK"
-  icon="react"
-  href="/embedded-importers/react-sdk"
->
-  Get started with our React SDK for embedded importers.
-</Card>

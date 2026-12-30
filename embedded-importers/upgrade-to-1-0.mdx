@@ -1,0 +1,28 @@
+---
+title: "Upgrade to 1.0"
+description: "What changes when you move @filefeed/react from 0.x to 1.0"
+---
+
+Version 1.0 changes some of the data your code receives. Most apps need a few small edits.
+
+- **Rows with errors can no longer be submitted by default.** The user has to fix or delete them. To get the old behavior set `processing.allowInvalidRows: true` and check `row.isValid`.
+- **Dates are `yyyy-MM-dd` strings.** Before, you received a full timestamp such as `2024-01-15T00:00:00.000Z`. Use `processing.dateOutputFormat` or a field's `format.output` for another format.
+- **Blank cells are `null`,** and every row has every field, including fields the file had no column for. Before, they could be `""`, `undefined` or missing.
+- **Values that cannot be read are kept and reported.** A boolean such as "maybe" used to become `false`. It now stays "maybe" and the row has an error.
+- **`FilefeedSheet.onSubmit` is called once with all rows** unless you set `processing.chunkSize`. Before, it was called for every 2,000 rows.
+- **`onRecordHook` errors are shown to the user** and stop the submit instead of being ignored.
+- **TypeScript 5.0 or later** is needed for the types. Optional fields are typed `T | null`.
+- **Styles are isolated.** CSS that changed parts of the importer may no longer apply. Use the `--ff-*` CSS variables to change its colors.
+- **You no longer install the importer's dependencies yourself.** Remove these if your own code does not use them: `@mantine/core`, `@tabler/icons-react`, `jschardet`, `papaparse`, `xlsx`, `zustand`.
+
+To let users submit rows with errors, as 0.x did:
+
+```tsx
+import type { ProcessingOptions } from "@filefeed/react";
+
+export const processing: ProcessingOptions = {
+  allowInvalidRows: true,
+};
+```
+
+The full list of additions and fixes is in the [changelog on GitHub](https://github.com/filefeed/filefeed-react/blob/main/CHANGELOG.md).
