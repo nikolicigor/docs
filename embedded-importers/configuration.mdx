@@ -1,92 +1,260 @@
 ---
 title: "Configuration"
-description: "Configure workbooks, fields, transforms, and validations"
+description: "Fields, validation, transforms, processing options and styling"
 ---
 
-## Workbook Configuration
+## Fields
 
-Define your workbook and sheets with fields and options.
+```tsx
+import type { FieldConfig } from "@filefeed/react";
 
-```jsx
-const config = {
-  name: "Advanced Import",
+export const fields: FieldConfig[] = [
+  { key: "email", label: "Email", type: "email", required: true, unique: true },
+  { key: "name", label: "Full name", type: "string", required: true, defaultTransform: "capitalize" },
+  { key: "start", label: "Start date", type: "date", description: "First working day" },
+  { key: "salary", label: "Salary", type: "number", format: { digits: 2 }, validations: [{ type: "min", value: 0 }] },
+  { key: "status", label: "Status", type: "enum", enum: ["Active", "On leave", "Left"] },
+];
+```
+
+| Property | Description |
+| --- | --- |
+| `key` | Name of the value in the rows you receive. |
+| `label` | Name shown to the user, and used to match columns. In `FilefeedSheet` it can be left out and the key is shown. |
+| `type` | See below. |
+| `required` | The cell cannot be blank. The user must also map a column to the field. |
+| `unique` | No value may repeat in the column. Blank cells are ignored. |
+| `enum` | The allowed values, for `type: "enum"`. |
+| `validations` | [Rules](#validation). |
+| `defaultTransform` | Name of a [transform](#transforms) to apply. The user can choose another one or none. |
+| `description` | Help for the user in the mapping step. |
+| `format` | `{ digits }` rounds a number. `{ output }` sets the format of a date. |
+
+### Field types
+
+| Type | Accepts | You get |
+| --- | --- | --- |
+| `string` | Any text | `string`, trimmed |
+| `number` | `1,234.50`, `1.234,50`, `$1,200`, `(50)` | `number` |
+| `boolean` | true/false, yes/no, y/n, 1/0 | `boolean` |
+| `date` | ISO, `15/01/2024`, `Jan 15, 2024`, Excel dates | `string`, `yyyy-MM-dd` by default |
+| `email` | An email address | `string` |
+| `phone` | 7 to 15 digits, any punctuation | `string`, as written |
+| `enum` | One of `enum`, upper or lower case | `string`, spelled as in `enum` |
+
+Every row has every field. A blank cell, or a field without a column, is `null`.
+
+A value that cannot be read is never guessed. It stays as it was in the file, and the row gets an error.
+
+### Dates
+
+`03/04/2024` can be April 3 or March 4. The importer looks for a date in the same column that settles it, such as `12/25/2024`, and otherwise reads the day first. If you know the order, set `processing.dateInputOrder`.
+
+Output formats are built from `yyyy`, `yy`, `MMM`, `MM`, `M`, `dd` and `d`.
+
+## Validation
+
+`required`, `unique` and the field type are always checked. Add more with `validations`:
+
+| Rule | Description |
+| --- | --- |
+| `{ type: "min", value }`, `{ type: "max", value }` | Compares numbers and dates by value, and text by length. |
+| `{ type: "regex", value }` | The value must match the pattern. |
+| `{ type: "custom", name, args }` | Runs your function from `validationRegistry`. |
+
+Every rule accepts a `message`. Without one, the user sees a message built from the label and the rule. Blank cells are only checked by `required` and by custom rules.
+
+### Custom rules
+
+Return `true` or nothing when the value is fine, or the message to show.
+
+```tsx
+import type { CreateWorkbookConfig, ValidationRegistry } from "@filefeed/react";
+
+const validationRegistry: ValidationRegistry = {
+  companyEmail: (value, field, rowIndex, row, args) => {
+    if (!value) return true;
+    const domain = String(value).split("@")[1];
+    return domain === args?.domain || `Use a ${args?.domain} address`;
+  },
+  // `row` has the finished values of the other fields.
+  afterStart: (value, field, rowIndex, row) =>
+    !value || !row.start || String(value) >= String(row.start) || "The end is before the start",
+};
+
+export const config: CreateWorkbookConfig = {
+  name: "Employees",
+  validationRegistry,
   sheets: [
     {
-      name: "Contacts",
-      slug: "contacts",
+      name: "Employees",
+      slug: "employees",
       fields: [
-        { key: "email", type: "email", label: "Email", required: true, defaultTransform: "toLower" },
-        { key: "name", type: "string", label: "Full Name", required: true, defaultTransform: "trim" },
-        { key: "phone", type: "string", label: "Phone", defaultTransform: "formatPhone" },
-        { key: "salary", type: "number", label: "Salary", defaultTransform: "parseCurrency" }
-      ]
-    }
+        {
+          key: "email",
+          label: "Email",
+          type: "email",
+          validations: [{ type: "custom", name: "companyEmail", args: { domain: "example.com" } }],
+        },
+        { key: "start", label: "Start", type: "date" },
+        { key: "end", label: "End", type: "date", validations: [{ type: "custom", name: "afterStart" }] },
+      ],
+    },
   ],
-  transformRegistry,
-  validationRegistry,
 };
 ```
 
-## Transform Registry
+To warn without blocking the row, return `{ row: rowIndex, field: field.key, message, severity: "warning" }`.
 
-Register reusable transforms.
+## Transforms
 
-```jsx
-const transformRegistry = {
-  trim: (v) => (v == null ? v : String(v).trim()),
-  toLower: (v) => (v == null ? v : String(v).toLowerCase()),
-  toUpper: (v) => (v == null ? v : String(v).toUpperCase()),
-  formatPhone: (v) => {
-    if (!v) return v;
-    const cleaned = String(v).replace(/\D/g, "");
-    return cleaned.length === 10 ? `(${cleaned.slice(0,3)}) ${cleaned.slice(3,6)}-${cleaned.slice(6)}` : v;
+A transform changes a value before it is converted and validated. These are built in:
+
+| Name | Effect |
+| --- | --- |
+| `trim` | Remove spaces around the value. Text is always trimmed, so you rarely need it. |
+| `toLowerCase`, `toUpperCase` | Change the case. |
+| `capitalize` | `ANN O'BRIEN` becomes `Ann O'Brien`. |
+| `toNumber` | Read as a number. Number fields do this on their own. |
+| `formatPhoneNumber` | Keep digits only. |
+| `formatEmail` | Trim and make lowercase. |
+
+Add your own in `transformRegistry`. The built-in ones stay available, and yours appear in the mapping step next to them.
+
+```tsx
+import type { CreateWorkbookConfig } from "@filefeed/react";
+
+export const config: CreateWorkbookConfig = {
+  name: "Products",
+  transformRegistry: {
+    skuCode: (value) => (value == null ? value : String(value).replace(/\s+/g, "-").toUpperCase()),
   },
-  parseCurrency: (v) => {
-    if (!v) return v;
-    const parsed = parseFloat(String(v).replace(/[^0-9.-]/g, ""));
-    return isNaN(parsed) ? v : parsed;
-  },
+  sheets: [
+    {
+      name: "Products",
+      slug: "products",
+      fields: [{ key: "sku", label: "SKU", type: "string", required: true, defaultTransform: "skuCode" }],
+    },
+  ],
 };
 ```
 
-## Validation Registry
+## Processing options
 
-Add custom validations alongside built-ins.
+`FilefeedWorkbook` reads these from `config.processing`. `FilefeedSheet` has a `processing` prop.
 
-```jsx
-const validationRegistry = {
-  domainAllowlist: (value, field, rowIndex, rowData, args) => {
-    if (!value) return true;
-    const allowed = args?.allowed || ["company.com"]; 
-    const domain = String(value).split("@")[1] || "";
-    return allowed.includes(domain) || `Email domain '${domain}' is not allowed`;
-  },
-  ageRange: (value, field, rowIndex, rowData, args) => {
-    if (!value) return true;
-    const age = parseInt(value);
-    const min = args?.min || 18;
-    const max = args?.max || 65;
-    return (age >= min && age <= max) || `Age must be between ${min} and ${max}`;
-  },
-};
+| Option | Default | Description |
+| --- | --- | --- |
+| `maxRows` | none | Refuse files with more rows. |
+| `maxFileSize` | none | Refuse larger files, in bytes. Excel files are always limited to 50 MB. |
+| `chunkSize` | none | [Submit in batches](/embedded-importers/react-sdk#send-large-files-in-batches) of this size. |
+| `dateInputOrder` | detected | `"dmy"` or `"mdy"`. |
+| `dateOutputFormat` | `"yyyy-MM-dd"` | Format of dates in the rows you receive. |
+| `skipRows` | none | Rows of the file to ignore, counted from 1. Use it for help text under the header. |
+| `autoDetectMetadataRow` | `false` | Drop the last row when it reads like instructions, not data. |
+| `allowInvalidRows` | `false` | Let the user submit rows that still have errors. |
+| `allowUnmappedRequired` | `false` | Let the user continue when a required field has no column. Every row then has an error for it. |
+
+With `allowInvalidRows`, use `FilefeedWorkbook` if you need to know which rows have errors. Its rows have `isValid` and `errors`, while `FilefeedSheet` passes only the values.
+
+In an Excel file the first visible sheet with content is used.
+
+## Column matching
+
+Headers are compared with the key and label of each field. `mappingConfidenceThreshold` on the sheet, from 0 to 1, sets how similar they must be. The default is `0.7`.
+
+To remember a customer's mapping, store it and pass it back as `pipelineMappings`. It is used when its columns are in the file.
+
+```tsx
+import { useState } from "react";
+import { FilefeedSheet } from "@filefeed/react";
+import type { PipelineMappings } from "@filefeed/react";
+
+const fields = [
+  { key: "name", type: "string", required: true },
+  { key: "email", type: "email", required: true },
+] as const;
+
+export function ImportWithMemory({ saved, save }: { saved?: PipelineMappings; save: (m: PipelineMappings) => void }) {
+  const [mapping, setMapping] = useState<Record<string, string | null>>({});
+  return (
+    <FilefeedSheet
+      config={{ name: "Import contacts", slug: "contacts", fields, pipelineMappings: saved }}
+      events={{ onMappingChanged: setMapping }}
+      onSubmit={() => {
+        const fieldMappings = Object.entries(mapping).flatMap(([source, target]) => (target ? [{ source, target }] : []));
+        if (fieldMappings.length > 0) save({ fieldMappings });
+      }}
+    />
+  );
+}
 ```
 
-## Record Hooks
+`onMappingChanged` fires when the user or the AI changes a match, so an automatic match that nobody touched is not reported. It will be made again next time.
 
-Process each record during import.
+## AI suggestions
 
-```jsx
-<FilefeedWorkbook 
-  config={config}
-  onRecordHook={(record) => {
-    const firstName = record.get("firstName");
-    const lastName = record.get("lastName");
-    record.set("fullName", `${firstName} ${lastName}`);
-    return record;
-  }}
-/>
+Optional. The importer can ask an endpoint on your server for help, and you choose the model. Without an endpoint, or if a request fails, matching happens locally.
+
+<Warning>
+  Both requests contain values from the user's file. Protect the endpoints like any other in your app.
+</Warning>
+
+### Columns
+
+`aiColumnSuggestEndpoint` receives one `POST` for each imported file:
+
+```json
+{
+  "headers": ["Emp mail", "DOB"],
+  "fields": [{ "key": "email", "label": "Email", "type": "email", "required": true }],
+  "localMappings": { "Emp mail": "email", "DOB": null },
+  "samples": { "Emp mail": ["ann@example.com"], "DOB": ["1990-04-12"] }
+}
 ```
 
-<Tip>
-Use transforms for field-level normalization and record hooks for cross-field logic.
-</Tip>
+Answer with a line for each header. `target` is a field key, or `null` if the column fits nothing.
+
+```json
+{ "mappings": [{ "source": "Emp mail", "target": "email", "confidence": 0.98 }, { "source": "DOB", "target": null, "confidence": 0.9 }] }
+```
+
+Answers with a confidence of 0.6 or more replace the local match. Columns the user has already changed are left alone. The importer waits up to 12 seconds, and skips the request when a saved mapping fits the file.
+
+### Values
+
+`aiSuggestEndpoint` is asked about values that are not in a field's `enum`:
+
+```json
+{ "buckets": [{ "fieldKey": "status", "fieldLabel": "Status", "sourceValues": ["working"], "targetEnum": ["Active", "Left"] }] }
+```
+
+```json
+{ "results": [{ "fieldKey": "status", "mappings": [{ "source": "working", "target": "Active", "confidence": 0.95 }] }] }
+```
+
+Nothing is replaced on its own. Suggestions of 0.85 or more can be applied together with one button, the rest one at a time.
+
+## Styling
+
+The importer uses the font of your page and has a `theme` prop, `"light"` or `"dark"`. Its styles stay inside `.filefeed-root`, so they cannot change your page.
+
+Change its colors with CSS variables in your own stylesheet:
+
+```css
+.filefeed-root {
+  --ff-primary: #5b21b6;
+  --ff-primary-hover: #4c1d95;
+  --ff-primary-text: #ffffff;
+}
+```
+
+For the dark theme use the selector `.filefeed-root[data-mantine-color-scheme="dark"]`.
+
+| Variables | Used for |
+| --- | --- |
+| `--ff-primary`, `--ff-primary-hover`, `--ff-primary-text` | Main buttons |
+| `--ff-bg`, `--ff-bg-subtle`, `--ff-bg-hover` | Surfaces |
+| `--ff-text`, `--ff-text-secondary`, `--ff-text-muted` | Text |
+| `--ff-border`, `--ff-accent`, `--ff-overlay` | Lines, markers and the area behind the modal |
+| `--ff-error`, `--ff-warning`, `--ff-success`, each also with `-bg` and `-border` | Messages and highlighted cells |
