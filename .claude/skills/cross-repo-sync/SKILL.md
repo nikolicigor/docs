@@ -22,7 +22,7 @@ For every endpoint mentioned in changed pages:
 
 ```bash
 # Confirm the path exists in the BE
-rg "@Controller\|@(Get|Post|Patch|Delete|Put)" /Users/Nikolic-Marko/FileFeed/filefeed-backend/src/modules --type ts | grep -i "<path-fragment>"
+rg "@Controller\|@(Get|Post|Patch|Delete|Put)" ~/FileFeed/filefeed-backend/src/modules --type ts | grep -i "<path-fragment>"
 ```
 
 - Does the path actually exist in a controller?
@@ -36,7 +36,7 @@ For every SDK example in changed pages:
 
 ```bash
 # Confirm the SDK method exists
-rg "async (list|retrieve|create|update|remove|test)\(" /Users/Nikolic-Marko/FileFeed/filefeed-backend/filefeed-sdk/src/resources/ --type ts
+rg "async (list|retrieve|create|update|remove|test)\(" ~/FileFeed/filefeed-backend/filefeed-sdk/src/resources/ --type ts
 ```
 
 - Does `filefeed.X.Y()` exist?
@@ -47,7 +47,7 @@ rg "async (list|retrieve|create|update|remove|test)\(" /Users/Nikolic-Marko/File
 
 If the docs describe a dashboard action ("click Settings → API → upgrade"):
 
-- Does the dashboard route exist? (`/Users/Nikolic-Marko/FileFeed/filefeed-frontend/src/app/(dashboard)/`)
+- Does the dashboard route exist? (`~/FileFeed/filefeed-frontend/src/app/(dashboard)/`)
 - Are the labels in the docs the actual UI labels? (case-sensitive — "API Version" vs "API version")
 - Are screenshots current? (file dates >12 months old in `images/` = audit candidate)
 

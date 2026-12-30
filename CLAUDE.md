@@ -12,9 +12,11 @@ Mintlify-powered public docs. **What's here is the customer's contract.** A wron
 - `changelog.mdx` — customer-facing changelog (API-perspective, not internal-engineering)
 
 Sibling repos that MUST stay in sync with this one:
-- Backend: `/Users/Nikolic-Marko/FileFeed/filefeed-backend` — owns the actual API
-- SDK: `/Users/Nikolic-Marko/FileFeed/filefeed-backend/filefeed-sdk` — owns SDK examples
-- Frontend: `/Users/Nikolic-Marko/FileFeed/filefeed-frontend` — owns dashboard screenshots
+- Backend: `~/FileFeed/filefeed-backend` — owns the actual API
+- SDK: `~/FileFeed/filefeed-backend/filefeed-sdk` — owns SDK examples
+- Frontend: `~/FileFeed/filefeed-frontend` — owns dashboard screenshots
+
+These paths follow the workspace layout: each repo is cloned into `~/FileFeed/<name>`.
 
 ## The non-negotiables
 
