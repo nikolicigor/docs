@@ -1,129 +1,147 @@
 ---
 title: "MCP Server"
-description: "Use FileFeed with AI assistants via the Model Context Protocol"
+description: "Connect Claude, ChatGPT, Codex, Cursor and other MCP clients to a FileFeed workspace"
 ---
 
 ## Overview
 
-The `@filefeed/mcp-server` package exposes all FileFeed SDK capabilities as **MCP (Model Context Protocol) tools**, enabling AI assistants to manage your pipelines, clients, schemas, webhooks, and data directly.
+FileFeed runs a hosted [Model Context Protocol](https://modelcontextprotocol.io) server. An AI assistant that is connected to it can run a FileFeed workspace on your behalf: create an SFTP login for a client, read and share the files they send, set up schemas, pipelines and webhooks, and see why a run failed.
 
-<CardGroup cols={3}>
-  <Card title="Claude Desktop" icon="message-bot">
-    Chat with your FileFeed data in Claude Desktop.
-  </Card>
-  <Card title="Cursor" icon="code">
-    Manage pipelines from your IDE with Cursor.
-  </Card>
-  <Card title="VS Code" icon="window">
-    Use FileFeed tools in VS Code Copilot Chat.
-  </Card>
-</CardGroup>
+```
+https://api.sftpsync.io/mcp
+```
 
-## What is MCP?
+- **Transport:** Streamable HTTP
+- **Sign-in:** OAuth 2.1. Your client opens a FileFeed page in your browser; you sign in and allow the client by name. No API key or password passes through the assistant.
+- **Tools:** 80, in 14 groups. See [Available Tools](/mcp-server/tools).
+- **Plans:** included on every plan, the free plan too.
 
-The [Model Context Protocol](https://modelcontextprotocol.io) is an open standard that lets AI assistants call external tools. The FileFeed MCP server translates your natural language requests into FileFeed API calls — listing runs, creating pipelines, reprocessing files, and more.
-
-## Quick Start
-
-### 1. Get your API key
-
-Retrieve your API key from the FileFeed dashboard under **Profile > API Key**.
-
-### 2. Configure your AI client
+## Connect
 
 <Tabs>
-  <Tab title="Claude Desktop">
+  <Tab title="Claude">
 
-Add to your `claude_desktop_config.json`:
+Open **Customize > Connectors > Add custom connector**, give it the name `FileFeed` and paste the URL:
 
-```json
-{
-  "mcpServers": {
-    "filefeed": {
-      "command": "npx",
-      "args": ["@filefeed/mcp-server"],
-      "env": {
-        "FILEFEED_API_KEY": "your-api-key"
-      }
-    }
-  }
-}
 ```
+https://api.sftpsync.io/mcp
+```
+
+Select **Add**, then **Connect**, and sign in to FileFeed.
+
+  </Tab>
+  <Tab title="Claude Code">
+
+```bash
+claude mcp add --transport http filefeed https://api.sftpsync.io/mcp
+```
+
+Then run `/mcp` inside Claude Code, pick `filefeed` and sign in in the browser. Add `--scope user` to the command to have the server in every project.
+
+  </Tab>
+  <Tab title="Codex">
+
+```bash
+codex mcp add filefeed --url https://api.sftpsync.io/mcp
+codex mcp login filefeed
+```
+
+The second command opens the sign-in page.
 
   </Tab>
   <Tab title="Cursor">
 
-Add to your Cursor MCP settings (`.cursor/mcp.json`):
+Add to `.cursor/mcp.json` in the project, or to `~/.cursor/mcp.json`:
 
 ```json
 {
   "mcpServers": {
-    "filefeed": {
-      "command": "npx",
-      "args": ["@filefeed/mcp-server"],
-      "env": {
-        "FILEFEED_API_KEY": "your-api-key"
-      }
-    }
+    "filefeed": { "url": "https://api.sftpsync.io/mcp" }
   }
 }
 ```
 
+Open the MCP settings, find `filefeed` and sign in when asked.
+
   </Tab>
-  <Tab title="VS Code">
+  <Tab title="Gemini CLI">
 
-Add to your VS Code settings (`.vscode/settings.json`):
-
-```json
-{
-  "mcp": {
-    "servers": {
-      "filefeed": {
-        "command": "npx",
-        "args": ["@filefeed/mcp-server"],
-        "env": {
-          "FILEFEED_API_KEY": "your-api-key"
-        }
-      }
-    }
-  }
-}
+```bash
+gemini mcp add --transport http filefeed https://api.sftpsync.io/mcp
 ```
 
   </Tab>
 </Tabs>
 
-### 3. Start asking questions
+Any other client that supports remote MCP servers with OAuth sign-in takes the same URL.
 
-Once configured, you can ask your AI assistant things like:
+To check the connection, ask the assistant to call `account_get`. It returns the workspace, the plan with its limits and current usage, and the SFTP host and port.
 
-- *"Show me all failed pipeline runs"*
-- *"List my clients and their connection status"*
-- *"Create a new pipeline for client Acme with the Employees schema"*
-- *"Reprocess the last failed run"*
-- *"What webhooks are configured?"*
+## What the assistant may do
 
-## Configuration
+When you sign in, the consent page names the client and lists the access it asked for:
+
+| Scope | What it allows |
+|-------|----------------|
+| `mcp:read` | See connections, files, pipelines, runs and activity. Never passwords or keys. |
+| `mcp:write` | Create and change connections, files, share links, pipelines and webhooks. |
+
+The assistant acts as you, with your role in the workspace, and the same plan limits apply as in the dashboard and the API. No tool returns a stored password, a private key or an API key.
+
+Two query parameters on the URL narrow what a client sees:
+
+| Parameter | Effect |
+|-----------|--------|
+| `?readonly=true` | Only the tools that read. |
+| `?toolsets=connections,storage` | Only the named tool groups: `connections`, `storage`, `feeds`, `outbound`, `billing`. For hosted SFTP alone, `connections,storage` is enough. |
+
+## Disconnect an assistant
+
+In the dashboard, open your avatar, then **My Account > Security Settings > Connected Apps**. Each connected app is listed with its access and a **Disconnect** button. A disconnected app can no longer renew its access; the access it already holds runs out within minutes.
+
+## Clients without remote sign-in
+
+A client that can start local MCP servers but cannot sign in to a remote one can use the npm package `@filefeed/mcp-server` (Node.js 18 or later) with an API key. The key is in the dashboard under your avatar, **My Account > Security Settings > Reveal API Key**.
+
+```json
+{
+  "mcpServers": {
+    "filefeed": {
+      "command": "npx",
+      "args": ["-y", "@filefeed/mcp-server"],
+      "env": {
+        "FILEFEED_API_KEY": "your-api-key"
+      }
+    }
+  }
+}
+```
+
+<Note>
+The npm package runs on your machine and calls the FileFeed API with your key. Its tool set is the one of the package version you install and can differ from the hosted server, which is the reference for [Available Tools](/mcp-server/tools).
+</Note>
 
 | Environment Variable | Required | Default | Description |
 |---------------------|----------|---------|-------------|
-| `FILEFEED_API_KEY` | Yes | — | Your FileFeed API key |
+| `FILEFEED_API_KEY` | Yes | none | Your FileFeed API key |
 | `FILEFEED_BASE_URL` | No | `https://api.sftpsync.io` | API base URL |
 | `FILEFEED_TIMEOUT_MS` | No | `30000` | Request timeout in milliseconds |
 
-You can also pass the API key via CLI flag:
+## What to ask
 
-```bash
-filefeed-mcp --api-key your-api-key
-```
+- *"Set up an SFTP login for my client Acme and tell me what to send them."*
+- *"Which files did Acme send this week?"*
+- *"Make an upload link for Acme that expires on Friday."*
+- *"Why did the last run of the employees pipeline fail?"*
+- *"Create a pipeline for Acme with the Employees schema."*
 
 ## Next steps
 
 <CardGroup cols={2}>
   <Card title="Available Tools" icon="wrench" href="/mcp-server/tools">
-    See all 38 tools organized by resource.
+    All 80 tools, by group.
   </Card>
   <Card title="API Library" icon="code" href="/api-library/overview">
-    Use the TypeScript SDK for programmatic access.
+    The TypeScript SDK, for access from your own code.
   </Card>
 </CardGroup>

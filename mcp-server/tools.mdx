@@ -1,117 +1,200 @@
 ---
 title: "Available Tools"
-description: "Complete reference of all 38 MCP tools"
+description: "The 80 tools of the hosted FileFeed MCP server, by group"
 ---
 
 ## Tool Reference
 
-The FileFeed MCP server exposes **38 tools** across 6 resource groups. Each tool includes proper MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`) so AI clients can make informed decisions about tool safety.
+The hosted MCP server at `https://api.sftpsync.io/mcp` has **80 tools** in 14 groups: 37 read, 43 write, and 13 of the write tools delete something. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
+
+The **Kind** column says what a tool does to the workspace:
+
+| Kind | Meaning | Scope needed |
+|------|---------|--------------|
+| read | Returns data, changes nothing | `mcp:read` |
+| write | Creates or changes something | `mcp:write` |
+| write, deletes | Removes something or turns it off for good | `mcp:write` |
+
+`?readonly=true` on the URL leaves only the read tools. `?toolsets=` leaves only the named tool groups; each section below says which group it belongs to. See [MCP Server](/mcp-server/overview) for how to connect.
 
 <Note>
-All tools use `registerTool()` (the current MCP SDK API) with `title`, `description`, `inputSchema`, and `annotations`.
+This page describes the hosted server, version 2.0.0. The npm package `@filefeed/mcp-server` has the tool set of the package version you install.
 </Note>
 
-## Clients
+## Account
 
-Manage SFTP clients and their connection details.
+Tool group: `core` (always included)
 
-| Tool | Annotations | Description |
-|------|:-----------:|-------------|
-| `clients_list` | read-only | List all SFTP clients in the workspace |
-| `clients_retrieve` | read-only | Get a single client by ID |
-| `clients_create` | — | Create a new SFTP client |
-| `clients_update` | idempotent | Update an existing client |
-| `clients_remove` | destructive | Delete a client |
-| `clients_test_connection` | read-only | Test SFTP connectivity for a client |
+| Tool | Kind | What it does |
+|---|---|---|
+| `account_get` | read | Get account and workspace |
 
-**Example prompt:** *"Test the connection for my Acme client"*
+## Connections (SFTP logins and email inboxes)
+
+Tool group: `connections`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `connections_list` | read | List connections |
+| `connections_retrieve` | read | Get connection |
+| `connections_get_by_name` | read | Find connection by name |
+| `connections_create` | write | Create connection |
+| `connections_update` | write | Update connection |
+| `connections_remove` | write, deletes | Delete connection |
+| `connections_test` | read | Test connection |
+
+## Files and folders
+
+Tool group: `storage`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `documents_browse` | read | Browse documents |
+| `documents_get_metadata` | read | Get file metadata |
+| `documents_get_download_url` | read | Get file download link |
+| `documents_read_text` | read | Read text file |
+| `documents_create_upload_ticket` | write | Create upload ticket |
+| `documents_complete_upload` | write | Complete multipart upload |
+| `documents_abort_upload` | write, deletes | Abort multipart upload |
+| `documents_write_text` | write | Write text file |
+| `documents_create_folder` | write | Create folder |
+| `documents_move` | write | Move file or folder |
+| `documents_rename` | write | Rename file or folder |
+| `documents_delete_object` | write, deletes | Delete file |
+| `documents_delete_folder` | write, deletes | Delete folder |
+| `documents_bulk_delete` | write, deletes | Delete several files or folders |
+
+## Share links and upload links
+
+Tool group: `storage`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `storage_links_list` | read | List share and upload links |
+| `storage_links_retrieve` | read | Get share or upload link |
+| `storage_links_create` | write | Create share or upload link |
+| `storage_links_revoke` | write, deletes | Revoke share or upload link |
+
+## Activity
+
+Tool group: `storage`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `storage_events_list` | read | List arrived files (activity) |
+| `storage_event_subscriptions_list` | read | List file arrival subscriptions |
+| `storage_event_subscriptions_create` | write | Subscribe webhook to file arrivals |
+| `storage_event_subscriptions_remove` | write, deletes | Remove file arrival subscription |
+
+## Forwarding
+
+Tool group: `storage`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `forwarding_rules_list` | read | List forwarding rules |
+| `forwarding_rules_retrieve` | read | Get forwarding rule |
+| `forwarding_rules_create` | write | Create forwarding rule |
+| `forwarding_rules_update` | write | Update forwarding rule |
+| `forwarding_rules_remove` | write, deletes | Delete forwarding rule |
+| `forwarding_rules_test` | write | Test forwarding destination |
+| `forwarding_deliveries_list` | read | List forwarding deliveries |
+| `forwarding_deliveries_retry` | write | Retry failed forwarding delivery |
 
 ## Schemas
 
-Define and validate your target data model.
+Tool group: `feeds`
 
-| Tool | Annotations | Description |
-|------|:-----------:|-------------|
-| `schemas_list` | read-only | List all data schemas |
-| `schemas_retrieve` | read-only | Get a single schema by ID |
-| `schemas_create` | — | Create a new schema with field definitions |
-| `schemas_update` | idempotent | Update an existing schema |
-| `schemas_remove` | destructive | Delete a schema |
-| `schemas_validate` | read-only | Validate data against a schema |
-
-**Example prompt:** *"Show me the fields in my Employees schema"*
+| Tool | Kind | What it does |
+|---|---|---|
+| `schemas_list` | read | List schemas |
+| `schemas_retrieve` | read | Get schema |
+| `schemas_create` | write | Create schema |
+| `schemas_update` | write | Update schema |
+| `schemas_remove` | write, deletes | Delete schema |
+| `schemas_validate` | read | Validate data against schema |
 
 ## Pipelines
 
-Connect clients to schemas and define how files are transformed.
+Tool group: `feeds`
 
-| Tool | Annotations | Description |
-|------|:-----------:|-------------|
-| `pipelines_list` | read-only | List all pipelines (filterable by client) |
-| `pipelines_retrieve` | read-only | Get a single pipeline with full config |
-| `pipelines_create` | — | Create a new pipeline with field mappings |
-| `pipelines_update` | idempotent | Update an existing pipeline |
-| `pipelines_remove` | destructive | Delete a pipeline |
-| `pipelines_toggle_active` | — | Toggle pipeline active/inactive status |
+| Tool | Kind | What it does |
+|---|---|---|
+| `pipelines_list` | read | List pipelines |
+| `pipelines_retrieve` | read | Get pipeline |
+| `pipelines_create` | write | Create pipeline |
+| `pipelines_update` | write | Update pipeline |
+| `pipelines_remove` | write, deletes | Delete pipeline |
+| `pipelines_toggle_active` | write | Toggle pipeline active |
 
-**Example prompt:** *"Create a pipeline connecting client Acme to the Employees schema with these field mappings..."*
+## Pipeline runs
 
-Field mappings can be sourced (`{ source, target }`) or static (`{ target, value }` — a fixed constant written into a column on every row, e.g. *"...and set `source_system` to `FileFeed` on every row"*).
+Tool group: `feeds`
 
-## Pipeline Runs
+| Tool | Kind | What it does |
+|---|---|---|
+| `pipeline_runs_list` | read | List pipeline runs |
+| `pipeline_runs_retrieve` | read | Get pipeline run |
+| `pipeline_runs_get_data` | read | Get processed rows of a run |
+| `pipeline_runs_ack` | write | Acknowledge pipeline run |
+| `pipeline_runs_reprocess` | write | Reprocess pipeline run |
+| `pipeline_runs_get_original_url` | read | Get link to original file |
+| `pipeline_runs_get_processed_url` | read | Get link to processed file |
+| `pipeline_runs_get_by_pipeline` | read | List processed runs of a pipeline |
 
-Track file processing executions and access processed data.
+## Processed data
 
-| Tool | Annotations | Description |
-|------|:-----------:|-------------|
-| `pipeline_runs_list` | read-only | List runs with filtering (status, client, pipeline) |
-| `pipeline_runs_retrieve` | read-only | Get a single run by ID |
-| `pipeline_runs_get_data` | read-only | Get processed data from a run (paginated) |
-| `pipeline_runs_ack` | idempotent | Acknowledge a run as consumed |
-| `pipeline_runs_reprocess` | — | Reprocess a failed run |
-| `pipeline_runs_get_original_url` | read-only | Get presigned URL for original file |
-| `pipeline_runs_get_processed_url` | read-only | Get presigned URL for processed file |
-| `pipeline_runs_get_by_pipeline` | read-only | List runs for a specific pipeline |
+Tool group: `feeds`
 
-**Example prompt:** *"Show me all failed runs from the last week and reprocess them"*
+| Tool | Kind | What it does |
+|---|---|---|
+| `files_get_json` | read | Get processed JSON by file name |
+| `files_search` | read | Search processed rows |
 
 ## Webhooks
 
-Receive signed HTTP notifications for pipeline events.
+Tool group: `feeds`
 
-| Tool | Annotations | Description |
-|------|:-----------:|-------------|
-| `webhooks_list` | read-only | List all webhooks |
-| `webhooks_retrieve` | read-only | Get a single webhook by ID |
-| `webhooks_create` | — | Create a new webhook |
-| `webhooks_update` | idempotent | Update an existing webhook |
-| `webhooks_remove` | destructive | Delete a webhook |
-| `webhooks_list_deliveries` | read-only | List webhook delivery attempts |
+| Tool | Kind | What it does |
+|---|---|---|
+| `webhooks_list` | read | List webhooks |
+| `webhooks_retrieve` | read | Get webhook |
+| `webhooks_create` | write | Create webhook |
+| `webhooks_update` | write | Update webhook |
+| `webhooks_remove` | write, deletes | Delete webhook |
+| `webhooks_list_deliveries` | read | List webhook deliveries |
+| `webhooks_subscribe_zapier` | write | Subscribe Zapier to pipeline run events |
+| `webhooks_unsubscribe_zapier` | write, deletes | Unsubscribe Zapier from pipeline run events |
 
-**Example prompt:** *"Show me recent failed webhook deliveries"*
+## Notifications
 
-## Outbound
+Tool group: `feeds`
 
-Push JSON data into outbound pipelines.
+| Tool | Kind | What it does |
+|---|---|---|
+| `notifications_get_preferences` | read | Get notification preferences |
+| `notifications_set_preferences` | write | Set notification preferences |
 
-| Tool | Annotations | Description |
-|------|:-----------:|-------------|
-| `outbound_init_upload` | — | Initialize a multipart upload session |
-| `outbound_upload_part` | — | Upload a data chunk |
-| `outbound_complete_upload` | — | Complete and trigger processing |
-| `outbound_abort_upload` | destructive | Abort an upload session |
-| `outbound_get_upload_status` | read-only | Check upload progress |
-| `outbound_upload_json` | — | Upload JSON data (auto-chunked convenience method) |
+## Outbound delivery
 
-**Example prompt:** *"Upload this JSON data to my outbound pipeline for client Acme"*
+Tool group: `outbound`
 
-## Tool Annotations
+| Tool | Kind | What it does |
+|---|---|---|
+| `outbound_init_upload` | write | Start outbound upload |
+| `outbound_upload_part` | write | Upload outbound part |
+| `outbound_complete_upload` | write | Complete outbound upload |
+| `outbound_abort_upload` | write, deletes | Abort outbound upload |
+| `outbound_get_upload_status` | read | Get outbound upload status |
+| `outbound_upload_json` | write | Send rows to a client as a file |
 
-MCP tool annotations help AI clients understand tool behavior:
+## Plan and billing
 
-| Annotation | Meaning |
-|-----------|---------|
-| **read-only** | Tool only reads data, no side effects. Safe to call freely. |
-| **idempotent** | Calling the tool multiple times with the same input produces the same result. |
-| **destructive** | Tool permanently deletes or aborts resources. AI clients should confirm before calling. |
-| **—** | Tool has side effects (creates/modifies data) but is not destructive. |
+Tool group: `billing`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `billing_get_subscription` | read | Get subscription |
+| `billing_get_usage` | read | Get usage and limits |
+| `billing_list_plans` | read | List plans |
+| `billing_create_checkout_link` | write | Create upgrade link |
