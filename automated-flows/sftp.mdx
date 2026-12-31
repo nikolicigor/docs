@@ -71,7 +71,7 @@ password with the host specified on the connection's configuration page.
   "awsUserName": "ws-acme-logi-7t9w",
   "sftpServer": {
     "id": "srv_123",
-    "host": "sftp.sftpsync.io",
+    "host": "sftp.filefeed.io",
     "port": 22,
     "isAwsHosted": true,
     "status": "active"
@@ -80,6 +80,13 @@ password with the host specified on the connection's configuration page.
   "updatedAt": "2023-06-01T08:45:22Z"
 }
 ```
+
+<Note>
+**Host name.** The FileFeed-hosted server is `sftp.filefeed.io`, port 22. The
+previous name, `sftp.sftpsync.io`, reaches the same server with the same host
+key and stays in service for existing setups, so a client who already connects
+does not need to change anything.
+</Note>
 
 <Note>
 **FileFeed-hosted vs self-hosted SFTP.** Set `useHostedSFTP: true` (default) to
