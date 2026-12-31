@@ -33,9 +33,33 @@ not need to change anything.
 Every program asks whether to trust the host key of the server on the first
 connection. That is normal. Accept it once and the program remembers it.
 
+To check the key before you accept it, compare the fingerprint that your program
+shows with this one. It is the RSA host key of the server:
+
+```text
+SHA256:NN0/nVPL0oMRXIidcO3n9Sumqgrr8azAFBAa7XHsJVE
+```
+
 If the same question comes back later for the same host, stop. Ask the owner of
 the login or [support@filefeed.io](mailto:support@filefeed.io) before you
 accept a new key.
+
+## Your own host name
+
+You can give your clients a host name of your own instead of `sftp.filefeed.io`.
+Add a CNAME record in your DNS:
+
+```text
+sftp.yourcompany.com.  CNAME  sftp.filefeed.io.
+```
+
+Your clients then connect to `sftp.yourcompany.com` on port 22 with the same
+username and the same password or key. Nothing changes in FileFeed, and there is
+nothing to switch on. SFTP does not send the host name to the server, so the
+server answers the same way under every name and shows the same host key.
+
+Use a CNAME record and not an A record. The IP addresses behind
+`sftp.filefeed.io` can change.
 
 ## FileZilla
 
