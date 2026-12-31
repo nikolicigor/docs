@@ -1,0 +1,314 @@
+---
+title: "Connect to hosted SFTP"
+description: "The four values an SFTP program needs, and where they go in FileZilla, WinSCP, Cyberduck, the command line, Python and Node"
+---
+
+This page is for the person who signs in to a hosted SFTP login: the sender of
+the files, or you when you test a new [connection](/automated-flows/sftp#2-connections).
+Any SFTP program works. Pick the protocol SFTP, type the four values below and
+accept the host key of the server the first time.
+
+## The four values
+
+| Value | Hosted SFTP | Where it comes from |
+|---|---|---|
+| Host | `sftp.filefeed.io` | The same for every login. |
+| Port | `22` | The same for every login. |
+| Username | For example `acme-yourco` | The dashboard shows it on the Connections page. The API returns it as `awsUserName`. It is not an email address. |
+| Password or SSH private key | A password, or a key file such as `id_ed25519` | The password is the one set on the connection. The private key is the file that pairs with a public key stored on the connection. It stays on the computer of the sender. |
+
+<Note>
+The server speaks SFTP on port 22 only. It does not speak FTP or FTPS. Each
+login opens in its own private folder, shown as `/`.
+</Note>
+
+<Note>
+**Host name.** The previous host name, `sftp.sftpsync.io`, still reaches the
+same server with the same host key. A sender who already connects to it does
+not need to change anything.
+</Note>
+
+## The host key question
+
+Every program asks whether to trust the host key of the server on the first
+connection. That is normal. Accept it once and the program remembers it.
+
+To check the key before you accept it, compare the fingerprint that your program
+shows with this one. It is the RSA host key of the server:
+
+```text
+SHA256:NN0/nVPL0oMRXIidcO3n9Sumqgrr8azAFBAa7XHsJVE
+```
+
+If the same question comes back later for the same host, stop. Ask the owner of
+the login or [support@filefeed.io](mailto:support@filefeed.io) before you
+accept a new key.
+
+## Your own host name
+
+You can give your clients a host name of your own instead of `sftp.filefeed.io`.
+Add a CNAME record in your DNS:
+
+```text
+sftp.yourcompany.com.  CNAME  sftp.filefeed.io.
+```
+
+Your clients then connect to `sftp.yourcompany.com` on port 22 with the same
+username and the same password or key. Nothing changes in FileFeed, and there is
+nothing to switch on. SFTP does not send the host name to the server, so the
+server answers the same way under every name and shows the same host key.
+
+Use a CNAME record and not an A record. The IP addresses behind
+`sftp.filefeed.io` can change.
+
+## FileZilla
+
+Works on Windows, Mac and Linux.
+
+<Steps>
+  <Step title="Open the Site Manager">
+    Open "File", then "Site Manager", and press "New site".
+  </Step>
+  <Step title="Choose SFTP">
+    Set "Protocol" to "SFTP - SSH File Transfer Protocol". The default is FTP,
+    and FTP does not work with this server.
+  </Step>
+  <Step title="Type the host and the port">
+    Host `sftp.filefeed.io`, port `22`.
+  </Step>
+  <Step title="Type the login">
+    For a password, set "Logon Type" to "Normal" and type the user and the
+    password. For a key, set "Logon Type" to "Key file", type the user and
+    choose the private key file.
+  </Step>
+  <Step title="Connect">
+    Press "Connect". FileZilla shows "Unknown host key" the first time. Tick
+    "Always trust this host" and press OK.
+  </Step>
+</Steps>
+
+Your computer is on the left and the server is on the right. Drag a file from
+left to right to upload it.
+
+## WinSCP
+
+Works on Windows.
+
+<Steps>
+  <Step title="Open a new site">
+    Start WinSCP. The "Login" window opens with "New Site" selected.
+  </Step>
+  <Step title="Choose SFTP">
+    Set "File protocol" to "SFTP".
+  </Step>
+  <Step title="Type the four values">
+    Host name `sftp.filefeed.io`, port number `22`, the user name and the
+    password.
+  </Step>
+  <Step title="Or choose a key">
+    For a key, leave the password empty. Press "Advanced", open "SSH", then
+    "Authentication", and choose the file under "Private key file". WinSCP has
+    its own key format and offers to convert an OpenSSH key. Say yes.
+  </Step>
+  <Step title="Log in">
+    Press "Save" to keep the site, then "Login". WinSCP asks whether to trust
+    the host key the first time. Accept it.
+  </Step>
+</Steps>
+
+## Cyberduck
+
+Works on Mac and Windows.
+
+<Steps>
+  <Step title="Open a connection">
+    Press "Open Connection".
+  </Step>
+  <Step title="Choose SFTP">
+    In the list at the top choose "SFTP (SSH File Transfer Protocol)".
+  </Step>
+  <Step title="Type the four values">
+    Server `sftp.filefeed.io`, port `22`, the username and the password. For a
+    key, leave the password empty and pick the file under "SSH Private Key".
+  </Step>
+  <Step title="Connect">
+    Press "Connect". Cyberduck shows the fingerprint of the server the first
+    time. Tick "Always" and press "Allow".
+  </Step>
+</Steps>
+
+## Command line
+
+Mac and Linux have the `sftp` command. Windows 10 and 11 have it too, in
+PowerShell and in the command prompt.
+
+<CodeGroup>
+
+```bash Password
+sftp acme-yourco@sftp.filefeed.io
+```
+
+```bash SSH key
+sftp -i ~/.ssh/id_ed25519 acme-yourco@sftp.filefeed.io
+```
+
+</CodeGroup>
+
+After you sign in, you type commands at the `sftp>` prompt:
+
+```text
+sftp> put export.csv
+sftp> ls
+sftp> get report.csv
+sftp> bye
+```
+
+### Scheduled jobs
+
+For a job that runs on a schedule, put the commands in a file and pass it with
+`-b`. Batch mode cannot ask for a password, so the login needs an SSH key.
+
+```text upload.txt
+put /data/exports/export.csv
+bye
+```
+
+```bash crontab
+# every night at 02:00
+0 2 * * * sftp -i /home/app/.ssh/id_ed25519 -b /home/app/upload.txt acme-yourco@sftp.filefeed.io
+```
+
+Connect once by hand from the same user account before you schedule the job.
+That first connection stores the host key, and the job then runs with no
+question.
+
+## Python
+
+These examples use paramiko, an open source SFTP library. It is not a FileFeed
+SDK. Install it with `pip install paramiko`.
+
+<CodeGroup>
+
+```python Password
+import os
+import paramiko
+
+client = paramiko.SSHClient()
+client.load_system_host_keys()
+client.connect(
+    "sftp.filefeed.io",
+    port=22,
+    username="acme-yourco",
+    password=os.environ["SFTP_PASSWORD"],
+)
+
+sftp = client.open_sftp()
+sftp.put("export.csv", "/export.csv")
+print(sftp.listdir("/"))
+
+sftp.close()
+client.close()
+```
+
+```python SSH key
+import paramiko
+
+client = paramiko.SSHClient()
+client.load_system_host_keys()
+client.connect(
+    "sftp.filefeed.io",
+    port=22,
+    username="acme-yourco",
+    key_filename="/home/app/.ssh/id_ed25519",
+)
+
+sftp = client.open_sftp()
+sftp.put("export.csv", "/export.csv")
+print(sftp.listdir("/"))
+
+sftp.close()
+client.close()
+```
+
+</CodeGroup>
+
+`load_system_host_keys()` reads the host keys your computer already trusts.
+Connect once with the `sftp` command first, from the same user account. If you
+skip that, paramiko refuses the server, and that is the right behaviour.
+
+<Warning>
+Never switch the host key check off. Code that accepts any host key, for
+example with `AutoAddPolicy`, cannot tell the real server from a false one.
+</Warning>
+
+## Node
+
+These examples use `ssh2-sftp-client`, an open source SFTP library. It is not a
+FileFeed SDK. Install it with `npm install ssh2-sftp-client`.
+
+<CodeGroup>
+
+```javascript Password
+const Client = require("ssh2-sftp-client");
+
+async function upload() {
+  const sftp = new Client();
+  await sftp.connect({
+    host: "sftp.filefeed.io",
+    port: 22,
+    username: "acme-yourco",
+    password: process.env.SFTP_PASSWORD,
+  });
+
+  await sftp.put("export.csv", "/export.csv");
+  console.log(await sftp.list("/"));
+
+  await sftp.end();
+}
+
+upload().catch(console.error);
+```
+
+```javascript SSH key
+const fs = require("fs");
+const Client = require("ssh2-sftp-client");
+
+async function upload() {
+  const sftp = new Client();
+  await sftp.connect({
+    host: "sftp.filefeed.io",
+    port: 22,
+    username: "acme-yourco",
+    privateKey: fs.readFileSync("/home/app/.ssh/id_ed25519"),
+  });
+
+  await sftp.put("export.csv", "/export.csv");
+  console.log(await sftp.list("/"));
+
+  await sftp.end();
+}
+
+upload().catch(console.error);
+```
+
+</CodeGroup>
+
+Keep the password or the path of the key in an environment variable or a secret
+store, never in the code.
+
+## Troubleshooting
+
+| What you see | Likely cause | What to do |
+|---|---|---|
+| The connection hangs, then times out | A firewall on your network blocks outgoing port 22. | Ask your IT team to allow outgoing connections to `sftp.filefeed.io` on port 22. |
+| "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
+| "Connection refused" on port 21, or a message about TLS | The program is set to FTP or FTPS. | Set the protocol to SFTP and the port to 22. |
+| A warning that the host key has changed | You may not be talking to the server you think. | Stop. Do not accept the new key. Ask the owner of the login or [support@filefeed.io](mailto:support@filefeed.io). |
+| The login works but the folder is empty | Each login opens in its own private folder. | This is normal on a new login. Upload a test file. |
+
+## For the owner of the login
+
+You create the login as a hosted [connection](/automated-flows/sftp#2-connections),
+in the dashboard or over the API. Over the API, the password is `awsPassword`,
+the public keys are `awsPublicKey` and the IP allow list is `ipWhitelist`. See
+[Create connection](/api-reference/connections/create-connection).
