@@ -36,6 +36,7 @@
             "pages": [
               "automated-flows/overview",
               "automated-flows/sftp",
+              "automated-flows/sftp-clients",
               "automated-flows/email",
               "automated-flows/outbound",
               "api-library/overview"
