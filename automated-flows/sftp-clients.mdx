@@ -182,21 +182,14 @@ question.
 and syncs folders. It reaches hosted SFTP through its SFTP backend. The settings
 on this page were tested with rclone 1.76.1 against `sftp.filefeed.io`.
 
+Use rclone 1.63 or newer. `rclone version` prints yours. The rclone package of
+Debian and Ubuntu can be older, so install from [rclone.org](https://rclone.org/downloads/)
+there.
+
 Add a remote to the rclone config file. `rclone config file` prints where that
 file is.
 
 <CodeGroup>
-
-```ini SSH key
-[filefeed]
-type = sftp
-host = sftp.filefeed.io
-user = acme-yourco
-key_file = ~/.ssh/id_ed25519
-known_hosts_file = ~/.ssh/known_hosts
-shell_type = none
-set_modtime = false
-```
 
 ```ini Password
 [filefeed]
@@ -209,11 +202,25 @@ shell_type = none
 set_modtime = false
 ```
 
+```ini SSH key
+[filefeed]
+type = sftp
+host = sftp.filefeed.io
+user = acme-yourco
+key_file = ~/.ssh/id_ed25519
+known_hosts_file = ~/.ssh/known_hosts
+shell_type = none
+set_modtime = false
+```
+
 </CodeGroup>
 
 For a password, run `rclone obscure 'YOUR_PASSWORD'` and paste the line it
-prints after `pass =`. rclone does not read a plain password from the config
-file. The command stays in the history of your shell.
+prints after `pass =`. In the Windows command prompt use double quotes. rclone
+does not read a plain password from the config file. The line is hidden, not
+encrypted: anyone who has the config file can read the password with
+`rclone reveal`, so keep the file private. The command also stays in the
+history of your shell.
 
 The last three lines fit rclone to this server:
 
@@ -257,20 +264,29 @@ Two flags stop the repeats, and each has a blind spot:
 The way with no blind spot is to write each export under a new name.
 `rclone move` then sends each file once and removes the local copy.
 
-`rclone sync` also deletes from the server every file that is not in your local
-folder. Use `rclone copy` unless you want that.
+`rclone sync` also deletes from the folder on the server every file that is not
+in your local folder. Use `rclone copy` unless you want that.
 
 ### Uploads that are cut
 
 rclone uploads a file under a temporary name that ends in `.partial` and
 renames it when the upload is complete. When an upload is cut, the part stays
-on the server under the `.partial` name, and the next run sends the file again
-and replaces it. A part that stays shows as an arrival, so skip names that
-end in `.partial` in the code that receives the webhook.
+on the server under the `.partial` name. The next run sends the file again
+under its real name. It removes the part only when the local file did not
+change in between.
+
+A part that stays shows as an arrival, so skip names that end in `.partial` in
+the code that receives the webhook. To remove the parts that stay, run this
+when no upload runs:
+
+```bash
+rclone delete filefeed:exports --include "*.partial"
+```
 
 Do not add `--inplace`. With it a cut upload leaves the part under the final
 name, and `--update` then skips the file because the copy on the server is
-newer.
+newer. An rclone older than 1.63 always uploads under the final name and has
+the same fault.
 
 ## Python
 
