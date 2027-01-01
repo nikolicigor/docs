@@ -128,6 +128,22 @@ These shipped within `2026-05-25` and are backwards compatible:
   enabled for you, saving a pipeline that uses `sources` returns `400`. Contact
   [support@filefeed.io](mailto:support@filefeed.io) to enable it.
 
+#### Behaviour change on every version
+
+- **Documents no longer replace a file without being told to.**
+  `POST /documents/upload-url`, `POST /documents/move` and
+  `POST /documents/rename` used to replace what was already at the
+  destination. Now an upload to a file name that is taken, a move or rename of
+  a file onto a file, and a move or rename of a folder onto a folder answer
+  `409` with `code: "DESTINATION_EXISTS"`, `kind` (`"file"` or `"folder"`) and
+  `path`. Nothing is changed by such a call. Send `overwrite: true` in the
+  body to replace the file, or to merge the two folders (files of the same
+  name are replaced). This applies to every `FileFeed-Version`, because the
+  old behaviour lost data without a word. If your integration relies on a
+  replace, add `overwrite: true`. The field is in the types of
+  `@filefeed/sdk` from 2.8.0; the MCP tools `documents_create_upload_ticket`,
+  `documents_write_text`, `documents_move` and `documents_rename` take it too.
+
 [Read the migration guide →](/migration/v1-to-v2)
 
 ---
