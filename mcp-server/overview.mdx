@@ -167,7 +167,7 @@ EOF
 - **Topics.** Before the search, the model knows the topics of the server only from your request. Name them in `system` (Claude) or in `server_description` (OpenAI).
 - **Token.** It is your FileFeed API key, or the OAuth access token that your app got when a FileFeed user signed in and allowed it.
 - **Access.** The key can do everything your user can do. The examples use `?readonly=true`, so the model can only read. Remove it when the model must also create or change things.
-- **Approval.** OpenAI asks for your approval of each call unless you set `require_approval`. The example sets it to `never` because the model can only read.
+- **Approval.** OpenAI asks for your approval of each call unless you set `require_approval`. The example sets it to `never` because the model can only read. When you remove `?readonly=true`, remove `require_approval` too, so that OpenAI asks before a change.
 
 The formats are in the [Claude](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [OpenAI](https://developers.openai.com/api/docs/guides/tools-tool-search) documentation.
 
