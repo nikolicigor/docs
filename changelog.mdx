@@ -70,6 +70,12 @@ The "Connection" rename.
   Without it the answer is `400` with `code: "SECRET_REQUIRED"` and `fields`,
   and nothing is changed. Sending the stored address again is not a change.
   This holds on every `FileFeed-Version`.
+- **An empty `awsPassword` removes the password.** `PATCH /connections/:id` with
+  `awsPassword` set to `""` or `null` used to answer `200` while the old
+  password still signed in to the hosted SFTP login. Now the password is
+  removed and the login signs in with its SSH public keys only. When the login
+  has no key, the answer is `400` and nothing is changed. Leave the field out to
+  keep the password. This holds on every `FileFeed-Version`.
 
 ### Sunset
 - API version `2024-09-01` is scheduled for sunset on **2027-05-25**.
