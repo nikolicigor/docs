@@ -102,8 +102,10 @@ to `false`. A create call without it does not create a hosted login. Send
 `useHostedSFTP: true` with `awsPassword`, `awsPublicKey` or both to get a login
 on the FileFeed server. The connection form in the dashboard selects hosted
 SFTP by default. For a **self-hosted** connection (`useHostedSFTP: false`)
-FileFeed connects to your own server to deliver files, for example the result
-file of an [outbound pipeline](/automated-flows/outbound). Supply `sftpHost`,
+FileFeed connects to your own server: to deliver files, for example the result
+file of an [outbound pipeline](/automated-flows/outbound), and to
+[pull files](#pull-files-from-your-own-sftp-server) when you switch that on.
+Supply `sftpHost`,
 `sftpPort`, `sftpRemotePath`, and credentials on create/update. When you change
 `sftpHost`, `sftpPort` or `sftpUsername` later, send the password or private key
 in the same request: the stored one is not used with a new address.
@@ -289,6 +291,100 @@ schemas, and pipelines work together:
    detects the new file, applies the defined mappings and transformations.
 10. **Notification**: If a webhook is 
     configured, a notification is sent to the specified URL.
+
+## Pull files from your own SFTP server
+
+When the files are on an SFTP server that you or your client already run,
+nobody has to send them to FileFeed. FileFeed signs in to that server on a
+schedule and takes the new files. This is off until you switch it on for a
+connection.
+
+### Switch it on
+
+In the dashboard, open the connection to your server and choose a schedule
+under **Pull files from this server**. Over the API:
+
+```bash
+curl -X PATCH "https://api.sftpsync.io/connections/$CONNECTION_ID" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{
+    "inboundPollingEnabled": true,
+    "inboundPollingFolder": "outgoing",
+    "inboundPollingIntervalMinutes": 15
+  }'
+```
+
+| Field | Default | Meaning |
+|---|---|---|
+| `inboundPollingEnabled` | `false` | Pull files or not. |
+| `inboundPollingFolder` | `null` | Folder below `sftpRemotePath`. |
+| `inboundPollingIntervalMinutes` | `15` | Minutes between two pulls, from 5 to 1440. |
+
+If the server has a firewall, allow FileFeed's address, `52.204.16.46`. See
+[Addresses and keys](/automated-flows/addresses-and-keys).
+
+### Which files are taken
+
+FileFeed reads one folder for each active inbound pipeline of the connection.
+The folder has the name of the pipeline:
+
+```text
+<sftpRemotePath>/<inboundPollingFolder>/<pipeline name>
+```
+
+- The first pull takes every file that is in the folder. Later pulls take the
+  new ones.
+- A file name is taken once for each pipeline. A file that replaces another one
+  under the same name is not taken again, so give each file its own name, for
+  example with the date in it. The part before the extension must be new too:
+  after `orders.csv`, a file `orders.json` is not taken.
+- When the run of a file fails, the next pull takes the file again, up to three
+  runs in all.
+- A file is taken when it has not changed for 30 seconds.
+- A file over 100 MB is not taken.
+- FileFeed does not move, rename or delete your files. It writes the result of a
+  run beside the input, as `<name>_processed.json` and as `<name>_processed` in
+  the output format of the pipeline. If the login may only read, the result is
+  not written there and the run is still complete. A file whose name ends in
+  `_processed` is never taken as an input.
+- While the pull is on, what you upload, move or delete in Documents stays in
+  FileFeed, and so it does after you switch the pull off. On a connection that
+  never pulled, Documents makes each of these changes on your server too.
+
+### See how it goes
+
+The connection shows the last pull and its error, in the dashboard and as
+`inboundPolling` in the API:
+
+```json
+{
+  "inboundPollingEnabled": true,
+  "inboundPolling": {
+    "available": true,
+    "folder": "outgoing",
+    "intervalMinutes": 15,
+    "lastPullAt": "2027-01-04T09:15:02.000Z",
+    "lastSuccessAt": "2027-01-04T09:00:01.000Z",
+    "lastErrorCode": "folder_missing",
+    "lastError": "/data/outgoing/orders: The folder is not on the server.",
+    "pausedAt": null
+  }
+}
+```
+
+### When the login stops working
+
+After three refused logins in a row FileFeed stops, sets `pausedAt` and sends
+one email to the admins of the workspace. It does not try again on its own.
+
+- Save a new password, key, host, port or username, and the pull starts again.
+- If you fixed the login on the server, press **Save and start again** in the
+  dashboard, or send `{"inboundPollingEnabled": true}`.
+
+A server that does not answer, or that limits how many logins it takes, is not
+paused. FileFeed tries it again after the interval, or after 30 minutes when the
+interval is longer.
 
 ## Webhook Listener
 

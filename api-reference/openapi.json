@@ -625,11 +625,28 @@
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
           "sftpServerDataId": { "type": "string" },
           "sftpServer": { "$ref": "#/components/schemas/SftpServerData" },
+          "inboundPollingEnabled": { "type": "boolean", "description": "Self-hosted SFTP (useHostedSFTP=false): whether FileFeed pulls files from that server. It has no meaning on a FileFeed-hosted or EMAIL connection." },
+          "inboundPolling": { "$ref": "#/components/schemas/InboundPolling" },
           "emailInbox": { "$ref": "#/components/schemas/EmailInbox" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         },
         "required": ["id", "name", "type", "createdAt", "updatedAt"]
+      },
+      "InboundPolling": {
+        "type": "object",
+        "description": "The pull from a customer's own SFTP server: its settings and how the last one went. Present only on a self-hosted SFTP connection (useHostedSFTP=false).",
+        "properties": {
+          "available": { "type": "boolean", "description": "False while pulling is switched off for all of FileFeed. The settings are then stored and nothing is pulled." },
+          "folder": { "type": "string", "nullable": true, "description": "Folder below sftpRemotePath. Null = directly below it." },
+          "intervalMinutes": { "type": "integer", "description": "Minutes between two pulls." },
+          "lastPullAt": { "type": "string", "format": "date-time", "nullable": true, "description": "When the last pull was. Null = none yet." },
+          "lastSuccessAt": { "type": "string", "format": "date-time", "nullable": true, "description": "When the last pull with no error was." },
+          "lastErrorCode": { "type": "string", "nullable": true, "enum": ["login_refused", "login_limited", "unreachable", "host_not_found", "host_not_allowed", "no_server", "no_credentials", "not_ready", "no_pipeline", "folder_missing", "folder_unreadable", "file_too_large", "file_failed", "internal", null], "description": "What went wrong in the last pull. Null = nothing. New values can be added." },
+          "lastError": { "type": "string", "nullable": true, "description": "The same in one sentence, with the folder or the file it is about." },
+          "pausedAt": { "type": "string", "format": "date-time", "nullable": true, "description": "Set when the server refused the login three times in a row. Nothing is pulled until a new password, key, host, port or username is saved, or inboundPollingEnabled: true is sent." }
+        },
+        "required": ["available", "folder", "intervalMinutes", "lastPullAt", "lastSuccessAt", "lastErrorCode", "lastError", "pausedAt"]
       },
       "SftpServerData": {
         "type": "object",
@@ -676,6 +693,9 @@
           "sftpHost": { "type": "string", "description": "Self-hosted SFTP (useHostedSFTP=false): the customer SFTP host FileFeed dials out to." },
           "sftpPort": { "type": "integer", "description": "Self-hosted SFTP port." },
           "sftpRemotePath": { "type": "string", "description": "Self-hosted SFTP remote directory." },
+          "inboundPollingEnabled": { "type": "boolean", "default": false, "description": "Self-hosted SFTP. true = FileFeed signs in to that server on a schedule and takes the new files of every active inbound pipeline of the connection. On update, true also starts a paused pull again. Ignored on a FileFeed-hosted or EMAIL connection." },
+          "inboundPollingFolder": { "type": "string", "nullable": true, "maxLength": 500, "description": "Self-hosted SFTP. Folder to pull from, below sftpRemotePath. The files of a pipeline are read from {sftpRemotePath}/{inboundPollingFolder}/{pipeline name}. Null or empty = directly below sftpRemotePath. 400 on other connections." },
+          "inboundPollingIntervalMinutes": { "type": "integer", "minimum": 5, "maximum": 1440, "default": 15, "description": "Self-hosted SFTP. Minutes between two pulls. 400 on other connections." },
           "emailAllowedSenders": { "type": "array", "items": { "type": "string" }, "maxItems": 50, "description": "EMAIL only. Allowed senders — full address (alice@acme.com) or root-domain pattern (@acme.com). Empty/omitted = accept any sender." },
           "emailAllowedFormats": { "type": "array", "items": { "type": "string", "enum": ["csv", "xlsx", "xls", "json", "xml", "tsv"] }, "minItems": 1, "description": "EMAIL only. Attachment accept-list. Required and non-empty for EMAIL connections." },
           "emailSubjectFilter": { "type": "string", "maxLength": 200, "description": "EMAIL only. Case-insensitive substring required in the subject. Empty = no filter." },
