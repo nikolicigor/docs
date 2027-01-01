@@ -68,6 +68,9 @@ Tool group: `storage`
 `documents_rename` do not replace what is already at the destination. The call
 fails with the code `DESTINATION_EXISTS` and changes nothing. The answer tells
 the assistant to ask you before it calls the tool again with `overwrite: true`.
+The same holds when a file takes the name while an upload is on its way:
+`documents_write_text` and `documents_complete_upload` fail with that code and
+the file that is there stays.
 
 ## Share links and upload links
 

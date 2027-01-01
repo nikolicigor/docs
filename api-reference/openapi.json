@@ -375,13 +375,13 @@
       "get": { "tags": ["Documents"], "summary": "Get a presigned download URL", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Presigned download URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DownloadUrl" } } } } } }
     },
     "/documents/upload-url": {
-      "post": { "tags": ["Documents"], "summary": "Create a presigned upload ticket", "description": "Server picks single (one PUT) or multipart (one PUT per part) based on size. A file that is already at the destination is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. The check runs when the ticket is made.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateUploadTicketParams" } } } }, "responses": { "201": { "description": "Upload ticket", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadTicket" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Create a presigned upload ticket", "description": "Server picks single (one PUT) or multipart (one PUT per part) based on size. A file that is already at the destination is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. A ticket made without `overwrite` also cannot replace a file that takes the name after the ticket. For `mode: \"single\"`, send the PUT with the returned `headers` exactly as they are: they hold `If-None-Match: *`, the URL is signed for it, and storage answers `412 Precondition Failed` to the PUT when the name is taken by then. A PUT that is sent again after a lost answer gets 412 too when the first one arrived, so read the file's metadata before you report a failure. For `mode: \"multipart\"`, `POST /documents/upload-complete` answers 409 in that case.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateUploadTicketParams" } } } }, "responses": { "201": { "description": "Upload ticket", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadTicket" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
     },
     "/documents/upload-complete": {
-      "post": { "tags": ["Documents"], "summary": "Complete a multipart upload", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompleteUploadParams" } } } }, "responses": { "201": { "description": "Completed object", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadCompleteResult" } } } } } }
+      "post": { "tags": ["Documents"], "summary": "Complete a multipart upload", "description": "If the ticket was made without `overwrite` and a file took the name while the parts were uploaded, the call answers 409 with `code: \"DESTINATION_EXISTS\"`. That file is kept and the uploaded parts are discarded: start again with a ticket made with `overwrite: true` to replace it. A 409 without a `code` means that another request changed the name at that moment: the parts are discarded too, start the upload again.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompleteUploadParams" } } } }, "responses": { "201": { "description": "Completed object", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadCompleteResult" } } } }, "409": { "description": "A file took the name after the ticket (`code: \"DESTINATION_EXISTS\"`), or another request changed the name while the upload was completed (no `code`). The upload was not completed and its parts were discarded.", "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/DestinationExistsError" }, { "$ref": "#/components/schemas/ErrorResponse" }] }, "example": { "statusCode": 409, "message": "A file appeared at \"archive/report.csv\" after this upload started, so the upload was not completed and its parts were discarded. Start the upload again with overwrite=true to replace that file.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } } } }
     },
     "/documents/upload-abort": {
-      "post": { "tags": ["Documents"], "summary": "Abort a multipart upload", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AbortUploadParams" } } } }, "responses": { "201": { "description": "Aborted", "content": { "application/json": { "schema": { "type": "object", "properties": { "aborted": { "type": "boolean", "enum": [true] } }, "required": ["aborted"] } } } } } }
+      "post": { "tags": ["Documents"], "summary": "Abort a multipart upload", "description": "Discards the parts uploaded so far. An upload that is already gone answers `aborted: true` as well.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AbortUploadParams" } } } }, "responses": { "201": { "description": "Aborted", "content": { "application/json": { "schema": { "type": "object", "properties": { "aborted": { "type": "boolean", "enum": [true] } }, "required": ["aborted"] } } } } } }
     },
     "/documents/folders": {
       "post": { "tags": ["Documents"], "summary": "Create a folder", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFolderParams" } } } }, "responses": { "201": { "description": "Created folder", "content": { "application/json": { "schema": { "type": "object", "properties": { "created": { "type": "boolean", "enum": [true] }, "path": { "type": "string" } }, "required": ["created", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } }
@@ -1009,8 +1009,8 @@
           "mode": { "type": "string", "enum": ["single", "multipart"] },
           "path": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
-          "uploadId": { "type": "string" },
+          "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "(single) Headers to send with the PUT, exactly as returned. A ticket made without `overwrite` holds `If-None-Match: *`; storage refuses the PUT without it." },
+          "uploadId": { "type": "string", "description": "(multipart) Id of the upload. Opaque: send it back unchanged to upload-complete or upload-abort." },
           "parts": { "type": "array", "items": { "$ref": "#/components/schemas/UploadPartUrl" } },
           "partSize": { "type": "integer" }
         },
@@ -1025,7 +1025,7 @@
           "contentType": { "type": "string" },
           "size": { "type": "integer", "description": "File size in bytes (decides single vs multipart)." },
           "force": { "type": "boolean" },
-          "overwrite": { "type": "boolean", "description": "Replace a file that is already at this path. Default false: a taken path answers 409 `DESTINATION_EXISTS`." }
+          "overwrite": { "type": "boolean", "description": "Replace a file that is already at this path. Default false: a taken path answers 409 `DESTINATION_EXISTS`, and the upload cannot replace a file that takes the path after the ticket either." }
         },
         "required": ["connectionId", "filename", "size"]
       },
@@ -1098,7 +1098,7 @@
       },
       "DestinationExistsError": {
         "type": "object",
-        "description": "Answer of an upload ticket, a move or a rename onto a path that is taken.",
+        "description": "Answer of an upload ticket, the end of a multipart upload, a move or a rename onto a path that is taken.",
         "properties": {
           "statusCode": { "type": "integer", "enum": [409] },
           "message": { "type": "string" },

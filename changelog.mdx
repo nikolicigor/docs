@@ -143,6 +143,18 @@ These shipped within `2026-05-25` and are backwards compatible:
   replace, add `overwrite: true`. The field is in the types of
   `@filefeed/sdk` from 2.8.0; the MCP tools `documents_create_upload_ticket`,
   `documents_write_text`, `documents_move` and `documents_rename` take it too.
+- **An upload cannot replace a file that takes its name after the ticket.**
+  An upload ticket made without `overwrite` is bound to the name being free
+  when the file is written, not only when the ticket is made. For a single
+  PUT, send the `headers` of the ticket exactly as returned: they hold
+  `If-None-Match: *`, storage refuses the PUT without it, and answers `412`
+  when the name is taken by then. For a multipart upload,
+  `POST /documents/upload-complete` answers `409` with
+  `code: "DESTINATION_EXISTS"`, keeps that file and discards the uploaded
+  parts. A `409` without a `code` means that another request changed the name
+  at that moment: start the upload again. The `uploadId` of a ticket is an
+  opaque id: send it back unchanged. A ticket made with `overwrite: true`
+  replaces the file as before.
 
 [Read the migration guide →](/migration/v1-to-v2)
 

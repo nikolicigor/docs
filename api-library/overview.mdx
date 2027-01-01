@@ -301,6 +301,39 @@ For endpoint details and payload schemas, see the API Reference.
     });
     ```
 
+    A ticket made without `overwrite` also cannot replace a file that takes
+    the name after the ticket. Send the PUT with the ticket's `headers` exactly
+    as returned:
+
+    ```ts
+    const ticket = await filefeed.documents.createUploadTicket({
+      connectionId: 'conn_1',
+      path: 'archive',
+      filename: 'report.csv',
+      contentType: 'text/csv',
+      size: bytes.length,
+    });
+    if (ticket.mode === 'single') {
+      const res = await fetch(ticket.url!, { method: 'PUT', headers: ticket.headers, body: bytes });
+      if (res.status === 412) {
+        // A file took the name after the ticket. It was not replaced.
+      }
+    }
+    ```
+
+    For a single PUT the headers hold `If-None-Match: *`. The URL is signed for
+    it, so storage refuses a PUT without it, and answers `412` when the name is
+    taken by then. A PUT that you send again after a lost answer gets `412` too
+    when the first one arrived: read the file's metadata before you report a
+    failure.
+
+    For a multipart upload, `completeUpload` rejects with `409` and
+    `code: "DESTINATION_EXISTS"`; that file is kept and the uploaded parts are
+    discarded. To replace the file, ask for a new ticket with
+    `overwrite: true`. A `409` without a `code` means that another request
+    changed the name at that moment: the parts are discarded too, start the
+    upload again.
+
     <Note>
     `overwrite` is in the parameter types from **`@filefeed/sdk` 2.8.0**. With
     an older SDK the API answers the same `409`, and TypeScript does not know
