@@ -1,6 +1,6 @@
 ---
 title: "Connect to hosted SFTP"
-description: "The four values an SFTP program needs, and where they go in FileZilla, WinSCP, Cyberduck, the command line, Python and Node"
+description: "The four values an SFTP program needs, and where they go in FileZilla, WinSCP, Cyberduck, the command line, rclone, Python and Node"
 ---
 
 This page is for the person who signs in to a hosted SFTP login: the sender of
@@ -176,6 +176,84 @@ Connect once by hand from the same user account before you schedule the job.
 That first connection stores the host key, and the job then runs with no
 question.
 
+## rclone
+
+[rclone](https://rclone.org) is an open source command line program that copies
+and syncs folders. It reaches hosted SFTP through its SFTP backend. The settings
+on this page were tested with rclone 1.76.1 against `sftp.filefeed.io`.
+
+Add a remote to the rclone config file. `rclone config file` prints where that
+file is.
+
+<CodeGroup>
+
+```ini SSH key
+[filefeed]
+type = sftp
+host = sftp.filefeed.io
+user = acme-yourco
+key_file = ~/.ssh/id_ed25519
+known_hosts_file = ~/.ssh/known_hosts
+shell_type = none
+set_modtime = false
+```
+
+```ini Password
+[filefeed]
+type = sftp
+host = sftp.filefeed.io
+user = acme-yourco
+pass = PASTE_THE_OUTPUT_OF_RCLONE_OBSCURE
+known_hosts_file = ~/.ssh/known_hosts
+shell_type = none
+set_modtime = false
+```
+
+</CodeGroup>
+
+For a password, run `rclone obscure -`, type the password and press Enter.
+Paste the line it prints after `pass =`. rclone does not read a plain password
+from the config file.
+
+The last three lines are the ones this server needs:
+
+| Setting | Why |
+|---|---|
+| `known_hosts_file` | rclone does not check the host key unless you name a file. Connect once with the `sftp` command first, so the key is in `~/.ssh/known_hosts`. See [The host key question](#the-host-key-question). |
+| `shell_type = none` | The server speaks SFTP only and runs no shell commands. This line tells rclone not to try one. |
+| `set_modtime = false` | The server keeps the time of the upload as the modification time of a file. It does not take the time of your local file. |
+
+Then copy a folder up, or pull one down:
+
+```bash
+# send new and changed files
+rclone copy /data/exports filefeed:exports --update --inplace
+
+# send, then remove the local copy
+rclone move /data/outbox filefeed:inbox --inplace
+
+# download what is on the server
+rclone copy filefeed:exports /data/received
+```
+
+Two flags matter when you upload:
+
+- **`--update`**. rclone normally compares modification times, and the time on
+  the server is the upload time, which never equals the time of your local
+  file. Without `--update`, `rclone copy` and `rclone sync` send every file
+  again on every run. Each file that is sent again is a new arrival: one more
+  row in Activity and one more [file arrival webhook](/automated-flows/file-arrival-webhook).
+  With `--update` rclone sends a file only when your local copy is newer than
+  the one on the server. `--size-only` also stops the repeats, but it misses a
+  change that keeps the size.
+- **`--inplace`**. rclone normally uploads a file under a temporary name that
+  ends in `.partial` and renames it at the end. On hosted SFTP a file shows in
+  a listing only when its upload is complete, so the temporary name is not
+  needed. `--inplace` writes the file under its final name.
+
+The server has no checksum commands. `rclone check` compares sizes only, and
+`rclone check --download` compares the bytes. `rclone about` is not supported.
+
 ## Python
 
 These examples use paramiko, an open source SFTP library. It is not a FileFeed
@@ -298,6 +376,7 @@ store, never in the code.
 | "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
 | "Connection refused" on port 21, or a message about TLS | The program is set to FTP or FTPS. | Set the protocol to SFTP and the port to 22. |
 | A warning that the host key has changed | You may not be talking to the server you think. | Stop. Do not accept the new key. Ask the owner of the login or [support@filefeed.io](mailto:support@filefeed.io). |
+| rclone sends every file again on each run | The server keeps the upload time as the modification time, so rclone sees every file as changed. | Add `--update` to the command. See [rclone](#rclone). |
 | The login works but the folder is empty | Each login opens in its own private folder. | This is normal on a new login. Upload a test file. |
 
 ## For the owner of the login
