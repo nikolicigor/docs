@@ -72,6 +72,10 @@ The same holds when a file takes the name while an upload is on its way:
 `documents_write_text` and `documents_complete_upload` fail with that code and
 the file that is there stays.
 
+A file that is uploaded to the source while `documents_move` or
+`documents_rename` runs stays there too. The answer lists its path in
+`keptAtSource`.
+
 ## Share links and upload links
 
 Tool group: `storage`

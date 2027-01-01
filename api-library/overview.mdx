@@ -301,6 +301,11 @@ For endpoint details and payload schemas, see the API Reference.
     });
     ```
 
+    A file that is uploaded to the source while `move` or `rename` runs stays
+    there. The result then has `keptAtSource`, a list of paths: the copy is at
+    the destination, and the newer file is at the source. The field is not
+    there when everything has moved.
+
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
     as returned:
@@ -337,9 +342,9 @@ For endpoint details and payload schemas, see the API Reference.
     no second pipeline run.
 
     <Note>
-    `overwrite` is in the parameter types from **`@filefeed/sdk` 2.8.0**. With
-    an older SDK the API answers the same `409`, and TypeScript does not know
-    the field.
+    `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
+    2.8.0**. With an older SDK the API answers the same, and TypeScript does
+    not know the fields.
     </Note>
   </Accordion>
 
