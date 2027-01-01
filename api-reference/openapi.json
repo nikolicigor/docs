@@ -478,7 +478,8 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
-          "409": { "$ref": "#/components/responses/Conflict" }
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/ForwardingNotReady" }
         }
       }
     },
@@ -499,7 +500,7 @@
       "patch": {
         "tags": ["Forwarding"],
         "summary": "Update a forwarding rule",
-        "description": "Rename a rule, pause it with `enabled: false`, or change its destination. Only what is sent changes. A secret that is left out stays as stored. To change the kind of destination, send `destinationType` and the complete block of the new kind.",
+        "description": "Rename a rule, pause it with `enabled: false`, or change its destination. Only what is sent changes. A secret that is left out stays as stored, except when the place of the files changes: a new S3 `bucket` or `accessKeyId`, a new SFTP `host`, `port` or `username`, a new Azure `accountName` or `container`, or a new Google Cloud Storage `bucket`. Then send the secret again in the same request. Without it the answer is 400 with `code: \"SECRET_REQUIRED\"` and `fields`, the names of the fields to send, and nothing changes. To change the kind of destination, send `destinationType` and the complete block of the new kind.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
         "requestBody": {
           "required": true,
@@ -512,7 +513,8 @@
           },
           "400": { "$ref": "#/components/responses/BadRequest" },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ForwardingNotReady" }
         }
       },
       "delete": {
@@ -531,7 +533,7 @@
       "post": {
         "tags": ["Forwarding"],
         "summary": "Test the destination of a rule",
-        "description": "Writes a small test file named `.filefeed-forwarding-test` to the destination and removes it. A destination that refuses is a 200 with `ok: false` and the reason.",
+        "description": "Writes a small test file named `.filefeed-forwarding-test` to the destination and then deletes it. When the credentials may not delete, the test passes and the file stays; for Azure Blob Storage and Google Cloud Storage `notice` then says where the file is. A destination that refuses the write is a 200 with `ok: false` and the reason.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
         "responses": {
           "200": {
@@ -539,7 +541,8 @@
             "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForwardingTestResult" } } }
           },
           "403": { "$ref": "#/components/responses/Forbidden" },
-          "404": { "$ref": "#/components/responses/NotFound" }
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ForwardingNotReady" }
         }
       }
     },
@@ -635,7 +638,8 @@
       "BadRequest": { "description": "Bad request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "NotFound": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "Forbidden": { "description": "Forbidden — e.g. a protected pipeline folder without admin + force.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
-      "Conflict": { "description": "Conflict — e.g. the target already exists.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+      "Conflict": { "description": "Conflict — e.g. the target already exists.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "ForwardingNotReady": { "description": "Forwarding cannot store or read the secret of a destination right now. Nothing was changed. Try again later.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
     },
     "schemas": {
       "Pagination": {
@@ -652,7 +656,18 @@
         "properties": {
           "message": { "type": "string" },
           "statusCode": { "type": "integer" },
-          "error": { "type": "string" }
+          "error": { "type": "string" },
+          "code": {
+            "type": "string",
+            "description": "On some refusals: a fixed code to key on in place of the text, for example `SECRET_REQUIRED`.",
+            "example": "SECRET_REQUIRED"
+          },
+          "fields": {
+            "type": "array",
+            "items": { "type": "string" },
+            "description": "With `SECRET_REQUIRED`: the fields that carry the secret. Send one of them with the change.",
+            "example": ["azureBlob.sasToken", "azureBlob.accountKey"]
+          }
         }
       },
       "MessageResponse": {
@@ -1715,9 +1730,14 @@
             "description": "Fixed code of the reason when `ok` is false, for example `destination_auth_failed`."
           },
           "message": { "type": "string", "nullable": true, "description": "The sentence for that code." },
+          "notice": {
+            "type": "string",
+            "nullable": true,
+            "description": "A sentence when the test passed and the test file could not be removed: it says where the file is. `null` otherwise."
+          },
           "durationMs": { "type": "integer" }
         },
-        "required": ["ok", "code", "message", "durationMs"]
+        "required": ["ok", "code", "message", "notice", "durationMs"]
       },
       "ForwardingDelivery": {
         "type": "object",
