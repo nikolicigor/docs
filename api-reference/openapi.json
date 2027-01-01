@@ -1260,12 +1260,21 @@
         },
         "required": ["pipelineRunId", "filename", "rowIndex", "rowData", "matchingFields", "processedAt"]
       },
+      "FileNotSearched": {
+        "type": "object",
+        "properties": {
+          "pipelineRunId": { "type": "string" },
+          "filename": { "type": "string" },
+          "reason": { "type": "string", "enum": ["FILE_NOT_FOUND", "FILE_TOO_LARGE", "FILE_UNREADABLE"], "description": "FILE_NOT_FOUND: the file is no longer in storage. FILE_TOO_LARGE: it is above the size that the search reads. FILE_UNREADABLE: it could not be read to its end." }
+        },
+        "required": ["pipelineRunId", "filename", "reason"]
+      },
       "SearchResults": {
         "type": "object",
         "properties": {
           "results": { "type": "array", "items": { "$ref": "#/components/schemas/SearchResultItem" } },
           "pagination": { "type": "object", "properties": { "total": { "type": "integer" }, "offset": { "type": "integer" }, "limit": { "type": "integer" }, "returned": { "type": "integer" } } },
-          "metadata": { "type": "object", "properties": { "searchTerm": { "type": "string" }, "caseSensitive": { "type": "boolean" }, "searchDurationMs": { "type": "integer" }, "filesSearched": { "type": "integer" } } }
+          "metadata": { "type": "object", "properties": { "searchTerm": { "type": "string" }, "caseSensitive": { "type": "boolean" }, "searchDurationMs": { "type": "integer" }, "filesSearched": { "type": "integer", "description": "How many files were searched." }, "filesNotSearched": { "type": "array", "description": "The files that could not be searched. For these, no result does not mean no match.", "items": { "$ref": "#/components/schemas/FileNotSearched" } } } }
         },
         "required": ["results", "pagination", "metadata"]
       },

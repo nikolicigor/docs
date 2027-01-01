@@ -70,6 +70,11 @@ The "Connection" rename.
   Without it the answer is `400` with `code: "SECRET_REQUIRED"` and `fields`,
   and nothing is changed. Sending the stored address again is not a change.
   This holds on every `FileFeed-Version`.
+- **The file search names the files it could not search.** `POST /files/search`
+  has a new list in its answer, `metadata.filesNotSearched`, with the run, the
+  file name and a `reason`. Before, such a file looked like a file with no
+  match. A small CSV file is searched now: the search used to find nothing in
+  it. This holds on every `FileFeed-Version`.
 
 ### Sunset
 - API version `2024-09-01` is scheduled for sunset on **2027-05-25**.
