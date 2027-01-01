@@ -67,9 +67,8 @@
       "WebFetch(domain:code.claude.com)"
     ],
     "additionalDirectories": [
-      "/Users/Nikolic-Marko/FileFeed/filefeed-backend",
-      "/Users/Nikolic-Marko/FileFeed/filefeed-backend/filefeed-sdk",
-      "/Users/Nikolic-Marko/FileFeed/filefeed-frontend"
+      "../filefeed-backend",
+      "../filefeed-frontend"
     ]
   }
 }
