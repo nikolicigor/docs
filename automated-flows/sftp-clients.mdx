@@ -182,7 +182,7 @@ question.
 and syncs folders. It reaches hosted SFTP through its SFTP backend. The settings
 on this page were tested with rclone 1.76.1 against `sftp.filefeed.io`.
 
-Use rclone 1.63 or newer. `rclone version` prints yours. The rclone package of
+Use rclone 1.68 or newer. `rclone version` prints yours. The rclone package of
 Debian and Ubuntu can be older, so install from [rclone.org](https://rclone.org/downloads/)
 there.
 
@@ -239,8 +239,8 @@ rclone copy /data/exports filefeed:exports --update
 # send, then remove the local copy
 rclone move /data/outbox filefeed:inbox
 
-# download what is on the server
-rclone copy filefeed:exports /data/received
+# download what is on the server, without the parts of cut uploads
+rclone copy filefeed:exports /data/received --exclude "*.partial"
 ```
 
 The server has no checksum commands. `rclone check` compares sizes only, and
@@ -260,6 +260,9 @@ Two flags stop the repeats, and each has a blind spot:
 |---|---|---|
 | `--update` | Your local copy is newer than the one on the server. | A changed file whose modification time is older than its last upload, also when the size differs. That happens with a file that was restored, unpacked or copied with its old time. The flag compares the clock of your machine with the clock of the server, so keep yours correct. |
 | `--size-only` | The sizes differ. | A change that keeps the size. |
+
+Both flags compare with the copy on the server. A file that was deleted or
+moved there is sent again.
 
 The way with no blind spot is to write each export under a new name.
 `rclone move` then sends each file once and removes the local copy.
@@ -282,6 +285,9 @@ when no upload runs:
 ```bash
 rclone delete filefeed:exports --include "*.partial"
 ```
+
+Put your own folder in place of `exports`. Add `--dry-run` first to see the
+names.
 
 Do not add `--inplace`. With it a cut upload leaves the part under the final
 name, and `--update` then skips the file because the copy on the server is
