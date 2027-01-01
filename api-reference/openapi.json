@@ -670,7 +670,7 @@
           "useHostedSFTP": { "type": "boolean" },
           "awsUserName": { "type": "string" },
           "awsPublicKey": { "type": "string" },
-          "awsPassword": { "type": "string" },
+          "awsPassword": { "type": "string", "nullable": true, "description": "Password of a FileFeed-hosted SFTP login. Write-only. On update the value replaces the password, and `null` or an empty string removes it: the login then signs in with its SSH public keys only. The answer is 400 when the login has no SSH public key. Leave the field out to keep the password." },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
           "sftpServerDataId": { "type": "string" },
           "sftpHost": { "type": "string", "description": "Self-hosted SFTP (useHostedSFTP=false): the customer SFTP host FileFeed dials out to." },

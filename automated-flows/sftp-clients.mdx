@@ -425,3 +425,8 @@ You create the login as a hosted [connection](/automated-flows/sftp#2-connection
 in the dashboard or over the API. Over the API, the password is `awsPassword`,
 the public keys are `awsPublicKey` and the IP allow list is `ipWhitelist`. See
 [Create connection](/api-reference/connections/create-connection).
+
+To replace a password, update the connection with a new `awsPassword`. The old
+one stops at the next login. To take the password off a login that has an SSH
+key, send an empty `awsPassword`. A login with no key keeps its password, and the
+answer is `400`.
