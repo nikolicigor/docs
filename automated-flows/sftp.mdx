@@ -337,14 +337,20 @@ The folder has the name of the pipeline:
   new ones.
 - A file name is taken once for each pipeline. A file that replaces another one
   under the same name is not taken again, so give each file its own name, for
-  example with the date in it.
+  example with the date in it. The part before the extension must be new too:
+  after `orders.csv`, a file `orders.json` is not taken.
+- When the run of a file fails, the next pull takes the file again, up to three
+  runs in all.
 - A file is taken when it has not changed for 30 seconds.
 - A file over 100 MB is not taken.
 - FileFeed does not move, rename or delete your files. It writes the result of a
-  run beside the input, as `<name>_processed`. If the login may only read, the
-  result is not written there and the run is still complete.
-- While the pull is on, a change that you make in Documents stays in FileFeed.
-  Without a pull, Documents copies each change to your server.
+  run beside the input, as `<name>_processed.json` and as `<name>_processed` in
+  the output format of the pipeline. If the login may only read, the result is
+  not written there and the run is still complete. A file whose name ends in
+  `_processed` is never taken as an input.
+- While the pull is on, what you upload, move or delete in Documents stays in
+  FileFeed. Without a pull, Documents makes each of these changes on your server
+  too.
 
 ### See how it goes
 
@@ -361,7 +367,7 @@ The connection shows the last pull and its error, in the dashboard and as
     "lastPullAt": "2027-01-04T09:15:02.000Z",
     "lastSuccessAt": "2027-01-04T09:00:01.000Z",
     "lastErrorCode": "folder_missing",
-    "lastError": "outgoing/orders: The folder is not on the server.",
+    "lastError": "/data/outgoing/orders: The folder is not on the server.",
     "pausedAt": null
   }
 }
@@ -376,8 +382,8 @@ one email to the admins of the workspace. It does not try again on its own.
 - If you fixed the login on the server, press **Save and start again** in the
   dashboard, or send `{"inboundPollingEnabled": true}`.
 
-A server that does not answer is not paused. FileFeed tries it again on
-schedule.
+A server that does not answer is not paused. FileFeed tries it again after the
+interval, or after 30 minutes when the interval is longer.
 
 ## Webhook Listener
 
