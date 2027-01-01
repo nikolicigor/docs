@@ -1,11 +1,12 @@
 ---
-title: "Welcome to FileFeed"
-description: "Powerful file import and processing platform for modern applications"
+title: "FileFeed documentation"
+description: "Documentation for FileFeed: connect to hosted SFTP, turn client files into JSON with pipelines and webhooks, and use the REST API, the SDK, the MCP server and the React importer."
+"og:title": "FileFeed Docs: Hosted SFTP, File Feeds, API and MCP"
 ---
 
 ## What is FileFeed?
 
-FileFeed is a comprehensive platform that simplifies file import and processing for modern applications. Whether you need to embed file importers directly into your React applications or set up automated file processing workflows, FileFeed provides the tools you need.
+FileFeed is hosted SFTP for companies whose clients send them files. Each client gets a login and a private folder. A pipeline can turn what they send into JSON for your API. These docs cover the SFTP connection, pipelines and webhooks, the REST API and SDK, the MCP server and the React importer.
 
 <Card
   title="Get Started"
@@ -16,47 +17,94 @@ FileFeed is a comprehensive platform that simplifies file import and processing 
   Start building with FileFeed in minutes.
 </Card>
 
-## Key Features
-
-<Columns cols={2}>
-  <Card
-    title="Embedded Importers"
-    icon="code"
-    href="/embedded-importers/overview"
-  >
-    Integrate file import functionality directly into your React applications with our easy-to-use SDK.
-  </Card>
-  <Card
-    title="Automated Flows"
-    icon="cog"
-    href="/automated-flows/overview"
-  >
-    Set up automated file processing workflows with SFTP and other integrations.
-  </Card>
-</Columns>
-
-## Quick Navigation
+## Hosted SFTP
 
 <Columns cols={3}>
   <Card
-    title="React SDK"
-    icon="react"
-    href="/embedded-importers/react-sdk"
+    title="Connect to hosted SFTP"
+    icon="server"
+    href="/automated-flows/sftp-clients"
   >
-    Learn how to integrate FileFeed into your React applications.
+    The four values an SFTP program needs, and where they go in FileZilla, WinSCP, Cyberduck and the command line.
+  </Card>
+  <Card
+    title="File arrival webhook"
+    icon="bell"
+    href="/automated-flows/file-arrival-webhook"
+  >
+    Get an HTTPS call when a file lands in a hosted SFTP folder.
+  </Card>
+  <Card
+    title="Addresses and keys"
+    icon="key"
+    href="/automated-flows/addresses-and-keys"
+  >
+    The host name, the host key fingerprint and the IP address to give a security team or a client.
+  </Card>
+</Columns>
+
+## MCP server, REST API and SDKs
+
+<Columns cols={2}>
+  <Card
+    title="MCP Server"
+    icon="robot"
+    href="/mcp-server/overview"
+  >
+    Connect Claude, ChatGPT, Codex, Cursor and other MCP clients to a FileFeed workspace.
+  </Card>
+  <Card
+    title="API Reference"
+    icon="code"
+    href="/api-reference/introduction"
+  >
+    Base URL, authentication, versioning and the endpoints of the REST API.
+  </Card>
+  <Card
+    title="API Library"
+    icon="plug"
+    href="/api-library/overview"
+  >
+    The TypeScript SDK `@filefeed/sdk`, a typed client for the API.
+  </Card>
+  <Card
+    title="React importer"
+    icon="react"
+    href="/embedded-importers/overview"
+  >
+    Add a CSV and Excel importer to your React app with `@filefeed/react`.
+  </Card>
+</Columns>
+
+## File feeds
+
+<Columns cols={2}>
+  <Card
+    title="File feeds"
+    icon="cog"
+    href="/automated-flows/overview"
+  >
+    What happens to a file sent by SFTP or email: the pipeline, the webhook event and the fetch of the processed data.
+  </Card>
+  <Card
+    title="Core Concepts"
+    icon="book-open"
+    href="/core-concepts"
+  >
+    Connections, schemas, pipelines, pipeline runs and webhooks.
   </Card>
   <Card
     title="SFTP Flow"
     icon="server"
-    href="/automated-flows/sftp-flow"
+    href="/automated-flows/sftp"
   >
-    Set up automated file processing with SFTP integration.
+    Connections, schemas, pipelines and webhooks for files that arrive by SFTP.
   </Card>
   <Card
-    title="API Library"
-    icon="code"
-    href="/api-library/overview"
+    title="Email Flow"
+    icon="envelope"
+    href="/automated-flows/email"
   >
-    TypeScript SDK for programmatic access to FileFeed.
+    Receive files by email at a dedicated inbound address per connection.
   </Card>
 </Columns>
