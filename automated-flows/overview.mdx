@@ -21,7 +21,7 @@ This page is about files that go through a pipeline. For a hosted SFTP folder wi
 ## Supported Integrations
 
 - **SFTP (Inbound)** - Senders upload files to dedicated SFTP folders per connection
-- **Email (Inbound)** - Senders email files to a dedicated inbound address per connection; FileFeed validates the message and runs the first attachment through the pipeline
+- **Email (Inbound)** - Senders email files to a dedicated inbound address per connection; FileFeed validates the message and runs each attachment in an accepted format through the pipeline
 - **API (Outbound)** - Your backend pushes JSON data via the multipart upload API
 - **Webhooks** - Receive notifications when files are processed
 
@@ -45,7 +45,7 @@ SFTP Upload (per Connection)
 Sender emails a file to {connection}@in.filefeed.io
   → FileFeed receives the message
     → Validate sender / attachment format / subject
-      → Pipeline (Schema + Mappings + Transforms)  (first attachment)
+      → Pipeline (Schema + Mappings + Transforms)  (once per attachment)
         → Processing & Validation
           → Webhook Event (signed)
             → Fetch processed data via API/SDK

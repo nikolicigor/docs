@@ -37,8 +37,8 @@ curl -s -X POST https://api.sftpsync.io/webhooks \
   -d '{"name":"File arrivals","url":"https://example.com/hooks/filefeed"}'
 ```
 
-Subscribe it to one connection, or leave `connectionId` out for every hosted
-SFTP connection of the workspace, those made later included.
+Subscribe it to one connection, or leave `connectionId` out for every
+connection of the workspace, those made later included.
 
 ```bash
 curl -s -X POST https://api.sftpsync.io/storage-events/subscriptions \
@@ -60,6 +60,18 @@ It shows the signing secret once; store it.
 
   </Tab>
 </Tabs>
+
+## Files that come by email
+
+The event also covers an [email connection](/automated-flows/email). A
+subscription can name one, and a subscription for every connection includes
+them.
+
+- An attachment that the connection stores outside a pipeline is reported like
+  an upload. Its `data.path` is `inbox/<date>/<file name>`.
+- An attachment that goes to a pipeline produces the pipeline's own events and
+  no `FILE_UPLOADED`. It is still in the list of `GET /storage-events`.
+- A message with several attachments gives one event per stored attachment.
 
 ## The request
 
