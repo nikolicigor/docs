@@ -342,6 +342,9 @@ The folder has the name of the pipeline:
   shows the rows of the new file. To keep each one, give each file its own name,
   for example with the date in it. The part before the extension must differ
   too: `orders.csv` and `orders.json` have the same result file.
+- A file that you upload in Documents counts too: the first file with the same
+  name on your server is not taken, and the next change of it is. Use another
+  name for a test file.
 - When the run of a file fails, the next pull takes the file again, up to three
   runs in all. A corrected file under the same name has three runs of its own.
 - A file is taken when it has not changed for 30 seconds.
