@@ -413,7 +413,8 @@ store, never in the code.
 | What you see | Likely cause | What to do |
 |---|---|---|
 | The connection hangs, then times out | A firewall on your network blocks outgoing port 22. | Ask your IT team to allow outgoing connections to `sftp.filefeed.io` on port 22. |
-| "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
+| "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. Or the login is disabled or has expired. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
+| You can sign in, but an upload, a download or a delete says "Permission denied" | The login is read only or upload only. | Ask the owner of the login. See [Disable, expire or limit a hosted login](/automated-flows/sftp#disable-expire-or-limit-a-hosted-login). |
 | "Connection refused" on port 21, or a message about TLS | The program is set to FTP or FTPS. | Set the protocol to SFTP and the port to 22. |
 | A warning that the host key has changed | You may not be talking to the server you think. | Stop. Do not accept the new key. Ask the owner of the login or [support@filefeed.io](mailto:support@filefeed.io). |
 | rclone sends every file again on each run | The server keeps the upload time as the modification time, so rclone sees every file as changed. | Add `--update` or `--size-only` to the command. See [Files that are sent again](#files-that-are-sent-again). |

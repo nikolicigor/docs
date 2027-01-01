@@ -127,6 +127,11 @@ These shipped within `2026-05-25` and are backwards compatible:
   sourced and static-value mappings. Gated per workspace: until the feature is
   enabled for you, saving a pipeline that uses `sources` returns `400`. Contact
   [support@filefeed.io](mailto:support@filefeed.io) to enable it.
+- **Login controls of hosted SFTP.** A FileFeed-hosted connection has three new
+  fields, on create, on update and in every response: `loginDisabled`,
+  `loginExpiresAt` and `loginAccess` (`FULL`, `READ_ONLY`, `UPLOAD_ONLY`). A
+  login that you do not change works as before. See
+  [Disable, expire or limit a hosted login](/automated-flows/sftp#disable-expire-or-limit-a-hosted-login).
 
 [Read the migration guide →](/migration/v1-to-v2)
 

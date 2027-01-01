@@ -107,6 +107,45 @@ file of an [outbound pipeline](/automated-flows/outbound). Supply `sftpHost`,
 `sftpPort`, `sftpRemotePath`, and credentials on create/update.
 </Note>
 
+#### Disable, expire or limit a hosted login
+
+You can close a hosted login without deleting it, give it a last day, or limit
+what it may do. In the dashboard, open the menu of the connection and choose
+**Login access**. Over the API, these are three fields of the connection:
+
+| Field | Values | What it does |
+|---|---|---|
+| `loginDisabled` | `true`, `false` | `true`: nobody can sign in, by password or by key. Files, keys and settings stay. |
+| `loginExpiresAt` | A date and time with a time zone, or `null` | The login is refused from that moment on. |
+| `loginAccess` | `FULL`, `READ_ONLY`, `UPLOAD_ONLY` | What the login may do with the files in its folder. |
+
+```bash
+# upload only, until the end of March (UTC)
+curl -X PATCH "https://api.sftpsync.io/connections/CONNECTION_ID" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "loginAccess": "UPLOAD_ONLY", "loginExpiresAt": "2027-03-31T23:59:59Z" }'
+```
+
+| | List | Download | Upload | Create a folder | Rename | Delete |
+|---|---|---|---|---|---|---|
+| `FULL` | yes | yes | yes | yes | yes | yes |
+| `READ_ONLY` | yes | yes | no | no | no | no |
+| `UPLOAD_ONLY` | yes | no | yes | yes | no | no |
+
+- A change counts from the next sign in. A session that is open goes on until
+  it ends.
+- An upload-only login can replace a file: an upload with the name of an
+  existing file overwrites it.
+- WinSCP and rclone upload under a temporary name that ends in `.filepart` or
+  `.partial`, and rename the file when it is complete. An upload-only login may
+  read, rename and delete files with these two endings, and no others.
+- These fields limit the SFTP login only. The dashboard, the API and your
+  pipelines work with the files as before.
+- Send only the fields that you want to change. If you send back a whole
+  connection that you read earlier, its old values come back too: a login that
+  was disabled in between is open again.
+
 ### 3. Schemas
 
 A **Schema** defines the structure and 
