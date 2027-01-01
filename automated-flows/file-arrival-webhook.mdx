@@ -175,7 +175,8 @@ def filefeed_hook():
 - The call comes from the address `52.204.16.46`. See [Addresses and keys](/automated-flows/addresses-and-keys).
 - The only filter is the connection. There is no filter by folder or file name; filter on `data.path` in your receiver.
 - Files that were in the folder before you added the notification are not reported.
-- A file that is moved or renamed inside FileFeed is reported as a new arrival under its new path.
+- A file that is moved or renamed inside FileFeed (dashboard, API or assistant) is not reported again. A file that is moved before its arrival was reported is reported once, under its new path.
+- A rename made with an SFTP client is reported as a new arrival under the new path.
 
 <Warning>
 A failed call is not sent again. It is stored as a failed delivery, and the
