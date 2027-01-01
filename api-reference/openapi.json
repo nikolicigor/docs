@@ -465,7 +465,7 @@
       "post": {
         "tags": ["Forwarding"],
         "summary": "Create a forwarding rule",
-        "description": "Copy every file that arrives in a connection to a destination you own. Send the block that belongs to `destinationType`: `s3`, `sftp`, `azureBlob` or `gcs`. Files that arrive after the rule is created are copied. A workspace can have up to 50 rules. Answers 404 while forwarding is off for the workspace.",
+        "description": "Copy every file that arrives in a connection to a destination you own. Send the block that belongs to `destinationType`: `s3`, `sftp`, `azureBlob`, `gcs`, `sharepoint`, `onedrive` or `googleDrive`. A SharePoint, OneDrive or Google Drive destination is looked up when the rule is saved. When it is not found the answer is 400 with a sentence that says why. Files that arrive after the rule is created are copied. A workspace can have up to 50 rules. Answers 404 while forwarding is off for the workspace.",
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateForwardingRuleParams" } } }
@@ -499,7 +499,7 @@
       "patch": {
         "tags": ["Forwarding"],
         "summary": "Update a forwarding rule",
-        "description": "Rename a rule, pause it with `enabled: false`, or change its destination. Only what is sent changes. A secret that is left out stays as stored. To change the kind of destination, send `destinationType` and the complete block of the new kind.",
+        "description": "Rename a rule, pause it with `enabled: false`, or change its destination. Only what is sent changes. A secret that is left out stays as stored. To change the kind of destination, send `destinationType` and the complete block of the new kind. A change to a `sharepoint`, `onedrive` or `googleDrive` block needs the secret of that block in the same request, and the destination is looked up again.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
         "requestBody": {
           "required": true,
@@ -531,7 +531,7 @@
       "post": {
         "tags": ["Forwarding"],
         "summary": "Test the destination of a rule",
-        "description": "Writes a small test file named `.filefeed-forwarding-test` to the destination and removes it. A destination that refuses is a 200 with `ok: false` and the reason.",
+        "description": "Writes a small test file named `.filefeed-forwarding-test` to the destination and removes it. A destination that refuses is a 200 with `ok: false` and the reason. For a SharePoint, OneDrive or Google Drive destination the test also fails when the file cannot be removed.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
         "responses": {
           "200": {
@@ -1422,8 +1422,8 @@
 
       "ForwardingDestinationType": {
         "type": "string",
-        "enum": ["S3", "SFTP", "AZURE_BLOB", "GCS"],
-        "description": "`S3`: an Amazon S3 bucket. `SFTP`: an SFTP server. `AZURE_BLOB`: an Azure Blob Storage container. `GCS`: a Google Cloud Storage bucket."
+        "enum": ["S3", "SFTP", "AZURE_BLOB", "GCS", "SHAREPOINT", "ONEDRIVE", "GOOGLE_DRIVE"],
+        "description": "`S3`: an Amazon S3 bucket. `SFTP`: an SFTP server. `AZURE_BLOB`: an Azure Blob Storage container. `GCS`: a Google Cloud Storage bucket. `SHAREPOINT`: a SharePoint document library. `ONEDRIVE`: a OneDrive for work or school. `GOOGLE_DRIVE`: a folder in a Google shared drive."
       },
       "ForwardingDeliveryStatus": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "SUCCEEDED", "FAILED", "SKIPPED"] },
       "StorageForwardingEnabled": {
@@ -1491,9 +1491,50 @@
         },
         "required": ["bucket", "prefix", "clientEmail", "projectId", "hasServiceAccountKey"]
       },
+      "ForwardingSharePointDestination": {
+        "type": "object",
+        "description": "A SharePoint destination as returned. The client secret is never part of it.",
+        "properties": {
+          "tenantId": { "type": "string" },
+          "clientId": { "type": "string" },
+          "siteUrl": {
+            "type": "string",
+            "description": "The host and the site of the address that was entered.",
+            "example": "https://contoso.sharepoint.com/sites/Finance"
+          },
+          "library": { "type": "string", "description": "Name of the document library the files go into." },
+          "folder": { "type": "string", "description": "Empty for the top of the library, else a folder path." },
+          "hasClientSecret": { "type": "boolean", "description": "A client secret is stored." }
+        },
+        "required": ["tenantId", "clientId", "siteUrl", "library", "folder", "hasClientSecret"]
+      },
+      "ForwardingOneDriveDestination": {
+        "type": "object",
+        "description": "A OneDrive destination as returned. The client secret is never part of it.",
+        "properties": {
+          "tenantId": { "type": "string" },
+          "clientId": { "type": "string" },
+          "userPrincipalName": { "type": "string" },
+          "folder": { "type": "string", "description": "Empty for the top of the OneDrive, else a folder path." },
+          "hasClientSecret": { "type": "boolean", "description": "A client secret is stored." }
+        },
+        "required": ["tenantId", "clientId", "userPrincipalName", "folder", "hasClientSecret"]
+      },
+      "ForwardingGoogleDriveDestination": {
+        "type": "object",
+        "description": "A Google Drive destination as returned. The key is never part of it.",
+        "properties": {
+          "folderId": { "type": "string" },
+          "folderName": { "type": "string", "description": "Name of the folder when the rule was saved." },
+          "clientEmail": { "type": "string", "description": "The service account of the stored key." },
+          "projectId": { "type": "string", "description": "The Google Cloud project of the stored key." },
+          "hasServiceAccountKey": { "type": "boolean", "description": "A service account key is stored." }
+        },
+        "required": ["folderId", "folderName", "clientEmail", "projectId", "hasServiceAccountKey"]
+      },
       "ForwardingRule": {
         "type": "object",
-        "description": "A forwarding rule. Of `s3`, `sftp`, `azureBlob` and `gcs` the one of `destinationType` is an object and the others are null.",
+        "description": "A forwarding rule. Of `s3`, `sftp`, `azureBlob`, `gcs`, `sharepoint`, `onedrive` and `googleDrive` the one of `destinationType` is an object and the others are null.",
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
@@ -1507,6 +1548,9 @@
           "sftp": { "allOf": [{"$ref": "#/components/schemas/ForwardingSftpDestination"}], "nullable": true },
           "azureBlob": { "allOf": [{"$ref": "#/components/schemas/ForwardingAzureBlobDestination"}], "nullable": true },
           "gcs": { "allOf": [{"$ref": "#/components/schemas/ForwardingGcsDestination"}], "nullable": true },
+          "sharepoint": { "allOf": [{"$ref": "#/components/schemas/ForwardingSharePointDestination"}], "nullable": true },
+          "onedrive": { "allOf": [{"$ref": "#/components/schemas/ForwardingOneDriveDestination"}], "nullable": true },
+          "googleDrive": { "allOf": [{"$ref": "#/components/schemas/ForwardingGoogleDriveDestination"}], "nullable": true },
           "forwardFrom": {
             "type": "string",
             "format": "date-time",
@@ -1528,6 +1572,9 @@
           "sftp",
           "azureBlob",
           "gcs",
+          "sharepoint",
+          "onedrive",
+          "googleDrive",
           "forwardFrom",
           "createdAt",
           "updatedAt"
@@ -1606,6 +1653,95 @@
         },
         "required": ["bucket", "serviceAccountKey"]
       },
+      "ForwardingSharePointInput": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Directory (tenant) ID of the app registration, or a domain name of the tenant.",
+            "example": "4d8a2b1c-0f3e-4c5d-9a6b-7e8f9a0b1c2d"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Application (client) ID of the app registration.",
+            "example": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e"
+          },
+          "clientSecret": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Write-only. The Value of a client secret of the app registration. Never returned."
+          },
+          "siteUrl": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Address of the site, as the browser shows it. The host ends with `.sharepoint.com`. Only the host and the site are kept.",
+            "example": "https://contoso.sharepoint.com/sites/Finance"
+          },
+          "library": {
+            "type": "string",
+            "maxLength": 255,
+            "description": "Optional. Name of the document library. Left out: the default document library of the site.",
+            "example": "Documents"
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Optional. Files are written under this folder in the library.",
+            "example": "Incoming/Payroll"
+          }
+        },
+        "required": ["tenantId", "clientId", "clientSecret", "siteUrl"]
+      },
+      "ForwardingOneDriveInput": {
+        "type": "object",
+        "properties": {
+          "tenantId": {
+            "type": "string",
+            "maxLength": 253,
+            "description": "Directory (tenant) ID of the app registration, or a domain name of the tenant.",
+            "example": "4d8a2b1c-0f3e-4c5d-9a6b-7e8f9a0b1c2d"
+          },
+          "clientId": {
+            "type": "string",
+            "description": "Application (client) ID of the app registration.",
+            "example": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e"
+          },
+          "clientSecret": {
+            "type": "string",
+            "maxLength": 512,
+            "description": "Write-only. The Value of a client secret of the app registration. Never returned."
+          },
+          "userPrincipalName": {
+            "type": "string",
+            "maxLength": 320,
+            "description": "User principal name of the person whose OneDrive receives the files.",
+            "example": "ana@contoso.com"
+          },
+          "folder": {
+            "type": "string",
+            "maxLength": 400,
+            "description": "Optional. Files are written under this folder in the OneDrive.",
+            "example": "Incoming/Payroll"
+          }
+        },
+        "required": ["tenantId", "clientId", "clientSecret", "userPrincipalName"]
+      },
+      "ForwardingGoogleDriveInput": {
+        "type": "object",
+        "properties": {
+          "folderId": {
+            "type": "string",
+            "description": "ID of a folder in a shared drive: the last part of the address of the folder in the browser.",
+            "example": "1b2C3d4E5f6G7h8I9j0KlMnOpQrStUvWx"
+          },
+          "serviceAccountKey": {
+            "type": "string",
+            "description": "Write-only. The JSON key file of a service account, as text, at most 16,384 characters. The service account needs the role Content manager on the shared drive."
+          }
+        },
+        "required": ["folderId", "serviceAccountKey"]
+      },
       "CreateForwardingRuleParams": {
         "type": "object",
         "properties": {
@@ -1619,6 +1755,15 @@
             "description": "Required for `AZURE_BLOB`."
           },
           "gcs": { "allOf": [{"$ref": "#/components/schemas/ForwardingGcsInput"}], "description": "Required for `GCS`." },
+          "sharepoint": {
+            "allOf": [{"$ref": "#/components/schemas/ForwardingSharePointInput"}],
+            "description": "Required for `SHAREPOINT`."
+          },
+          "onedrive": {"allOf": [{"$ref": "#/components/schemas/ForwardingOneDriveInput"}], "description": "Required for `ONEDRIVE`."},
+          "googleDrive": {
+            "allOf": [{"$ref": "#/components/schemas/ForwardingGoogleDriveInput"}],
+            "description": "Required for `GOOGLE_DRIVE`."
+          },
           "pathPrefix": {
             "type": "string",
             "nullable": true,
@@ -1698,6 +1843,95 @@
                 "example": "filefeed/payroll"
               },
               "serviceAccountKey": { "type": "string", "description": "Write-only. Leave out to keep the stored one." }
+            }
+          },
+          "sharepoint": {
+            "type": "object",
+            "description": "A change of any field needs `clientSecret` in the same request.",
+            "properties": {
+              "tenantId": {
+                "type": "string",
+                "maxLength": 253,
+                "description": "Directory (tenant) ID of the app registration, or a domain name of the tenant.",
+                "example": "4d8a2b1c-0f3e-4c5d-9a6b-7e8f9a0b1c2d"
+              },
+              "clientId": {
+                "type": "string",
+                "description": "Application (client) ID of the app registration.",
+                "example": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e"
+              },
+              "clientSecret": {
+                "type": "string",
+                "maxLength": 512,
+                "description": "Write-only. Leave out to keep the stored one. Needed again when another field of this block changes."
+              },
+              "siteUrl": {
+                "type": "string",
+                "maxLength": 400,
+                "description": "Address of the site, as the browser shows it. The host ends with `.sharepoint.com`. Only the host and the site are kept.",
+                "example": "https://contoso.sharepoint.com/sites/Finance"
+              },
+              "library": {
+                "type": "string",
+                "maxLength": 255,
+                "description": "Name of the document library. An empty string: the default document library of the site.",
+                "example": "Documents"
+              },
+              "folder": {
+                "type": "string",
+                "maxLength": 400,
+                "description": "Files are written under this folder in the library. An empty string: the top of the library.",
+                "example": "Incoming/Payroll"
+              }
+            }
+          },
+          "onedrive": {
+            "type": "object",
+            "description": "A change of any field needs `clientSecret` in the same request.",
+            "properties": {
+              "tenantId": {
+                "type": "string",
+                "maxLength": 253,
+                "description": "Directory (tenant) ID of the app registration, or a domain name of the tenant.",
+                "example": "4d8a2b1c-0f3e-4c5d-9a6b-7e8f9a0b1c2d"
+              },
+              "clientId": {
+                "type": "string",
+                "description": "Application (client) ID of the app registration.",
+                "example": "9b1c2d3e-4f5a-4b6c-8d7e-0f1a2b3c4d5e"
+              },
+              "clientSecret": {
+                "type": "string",
+                "maxLength": 512,
+                "description": "Write-only. Leave out to keep the stored one. Needed again when another field of this block changes."
+              },
+              "userPrincipalName": {
+                "type": "string",
+                "maxLength": 320,
+                "description": "User principal name of the person whose OneDrive receives the files.",
+                "example": "ana@contoso.com"
+              },
+              "folder": {
+                "type": "string",
+                "maxLength": 400,
+                "description": "Files are written under this folder in the OneDrive. An empty string: the top of the OneDrive.",
+                "example": "Incoming/Payroll"
+              }
+            }
+          },
+          "googleDrive": {
+            "type": "object",
+            "description": "A new `folderId` needs `serviceAccountKey` in the same request.",
+            "properties": {
+              "folderId": {
+                "type": "string",
+                "description": "ID of a folder in a shared drive: the last part of the address of the folder in the browser.",
+                "example": "1b2C3d4E5f6G7h8I9j0KlMnOpQrStUvWx"
+              },
+              "serviceAccountKey": {
+                "type": "string",
+                "description": "Write-only. Leave out to keep the stored one. Needed again when another field of this block changes."
+              }
             }
           },
           "pathPrefix": { "type": "string", "nullable": true, "description": "Null clears the filter." },
