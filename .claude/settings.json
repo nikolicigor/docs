@@ -67,8 +67,8 @@
       "WebFetch(domain:code.claude.com)"
     ],
     "additionalDirectories": [
-      "../filefeed-backend",
-      "../filefeed-frontend"
+      "~/FileFeed/filefeed-backend",
+      "~/FileFeed/filefeed-frontend"
     ]
   }
 }
