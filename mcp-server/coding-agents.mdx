@@ -1,0 +1,73 @@
+---
+title: "Coding agents"
+description: "A block for AGENTS.md or CLAUDE.md so that Claude Code, Codex or Cursor sets up FileFeed from the docs and not from a guess"
+---
+
+A coding agent that works in your repository does better with a short index of
+the right pages than with a search. Paste the block below into `AGENTS.md` (or
+`CLAUDE.md`, or the rules file of your editor). It tells the agent how to reach
+FileFeed and which page answers which question.
+
+Every page of these docs is also served as Markdown: add `.md` to its address.
+The full list is at [llms.txt](https://docs.filefeed.io/llms.txt).
+
+## The block
+
+````markdown
+## FileFeed (hosted SFTP and file feeds)
+
+FileFeed gives each of our clients an SFTP login with its own folder, and can
+turn the files they send into JSON for our API.
+
+How to work with it:
+
+- Prefer the MCP server: https://api.sftpsync.io/mcp (Streamable HTTP, OAuth
+  sign-in in the browser). Claude Code:
+  `claude mcp add --transport http filefeed https://api.sftpsync.io/mcp`
+  Codex: `codex mcp add filefeed --url https://api.sftpsync.io/mcp`
+- Without MCP, use the REST API: base URL https://api.sftpsync.io, the key in
+  the header `X-API-Key`, read from the environment variable
+  `FILEFEED_API_KEY`. Never write the key into a file or print it.
+- Call `account_get` (or `GET /account`) first. It returns the plan limits, the
+  features that are on, and the SFTP host and port.
+- A "connection" is one SFTP login with its own folder. Create one per client.
+- Passwords, private keys and webhook secrets are write only. No read returns
+  them. Set a new one; do not ask for the old one.
+- Ask a person before anything that deletes.
+
+Read the page before you write code for a task (each is Markdown):
+
+- Set-up steps for an assistant, with the tools to call in order:
+  https://www.filefeed.io/agents.md
+- Connect an SFTP program to a login (host, port, host key, FileZilla, WinSCP,
+  Python, Node): https://docs.filefeed.io/automated-flows/sftp-clients.md
+- A call to our endpoint when a file arrives (body, signature, missed events):
+  https://docs.filefeed.io/automated-flows/file-arrival-webhook.md
+- Host key fingerprint and the IP address FileFeed calls from:
+  https://docs.filefeed.io/automated-flows/addresses-and-keys.md
+- Connections, schemas, pipelines, runs and webhooks explained:
+  https://docs.filefeed.io/core-concepts.md
+- Files by email instead of SFTP:
+  https://docs.filefeed.io/automated-flows/email.md
+- Push data out to a client's SFTP server:
+  https://docs.filefeed.io/automated-flows/outbound.md
+- The 80 MCP tools by group: https://docs.filefeed.io/mcp-server/tools.md
+- REST API conventions and versions:
+  https://docs.filefeed.io/api-reference/introduction.md
+- Every page: https://docs.filefeed.io/llms.txt
+
+Not available, do not plan around it: FTP or FTPS, a dedicated IP address,
+read only logins, retries of a failed webhook call.
+````
+
+## Why an index and not a search
+
+An agent that guesses an endpoint name writes code that fails at the first
+call. With the index it opens one page and reads the exact fields. Keep the
+block short: the agent reads it on every task.
+
+## What stays with a person
+
+The agent cannot create the workspace, sign in, invite people or pay. It can
+prepare a checkout link; a person opens it. See
+[What the assistant may do](/mcp-server/overview#what-the-assistant-may-do).

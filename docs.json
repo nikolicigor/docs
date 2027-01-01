@@ -37,6 +37,8 @@
               "automated-flows/overview",
               "automated-flows/sftp",
               "automated-flows/sftp-clients",
+              "automated-flows/file-arrival-webhook",
+              "automated-flows/addresses-and-keys",
               "automated-flows/email",
               "automated-flows/outbound",
               "api-library/overview"
@@ -46,7 +48,8 @@
             "group": "MCP Server",
             "pages": [
               "mcp-server/overview",
-              "mcp-server/tools"
+              "mcp-server/tools",
+              "mcp-server/coding-agents"
             ]
           },
           {

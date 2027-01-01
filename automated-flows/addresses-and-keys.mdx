@@ -1,0 +1,64 @@
+---
+title: "Addresses and keys"
+description: "The host name, the host key fingerprint and the IP address to give a security team or a client before the first file moves"
+---
+
+A client's IT team often asks three things before it opens a firewall: where to
+connect, how to know it is the right server, and where your calls come from.
+This page has the answers.
+
+## Where a client connects
+
+| What | Value |
+|---|---|
+| Host | `sftp.filefeed.io` |
+| Port | `22` |
+| Protocol | SFTP. No FTP, no FTPS. |
+| Earlier host name | `sftp.sftpsync.io`. Same server, same host key, still in service. |
+
+The IP addresses behind the host name can change, and every workspace shares
+them. Ask the client to allow the host name. If their firewall takes addresses
+only, they look the name up at the time of the change and look again if a
+connection stops. A dedicated IP address for one workspace is not available.
+
+You can put the server behind a name of your own with one DNS record. See
+[Your own host name](/automated-flows/sftp-clients#your-own-host-name).
+
+## The host key
+
+The RSA host key of the server has this fingerprint:
+
+```text
+SHA256:NN0/nVPL0oMRXIidcO3n9Sumqgrr8azAFBAa7XHsJVE
+```
+
+It is the same under `sftp.filefeed.io`, under `sftp.sftpsync.io` and under a
+host name of your own. To read it yourself:
+
+```bash
+ssh-keyscan -t rsa sftp.filefeed.io 2>/dev/null | ssh-keygen -lf -
+```
+
+The key is not rotated on a schedule. If the server ever has to be replaced, the
+key changes for every client, and this page changes with it. A client whose
+program reports a new key for the same host should stop and ask you.
+
+## Who may sign in
+
+Each login can be limited to the addresses its owner uploads from. In the
+dashboard it is the section **IP Whitelist** on the connection. Through the API
+it is `ipWhitelist` on the connection: a list of single addresses or CIDR
+ranges. A sign-in from any other address is refused, also with the right
+password or key. An empty list allows every address.
+
+## Where FileFeed's calls come from
+
+When FileFeed connects to you, it comes from one address:
+
+```text
+52.204.16.46
+```
+
+That covers a webhook call to your endpoint, a copy of a file to your SFTP
+server by a forwarding rule, and a delivery of an outbound pipeline to your
+SFTP server. Allow this address on your side.
