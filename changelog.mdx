@@ -151,8 +151,10 @@ These shipped within `2026-05-25` and are backwards compatible:
   when the name is taken by then. For a multipart upload,
   `POST /documents/upload-complete` answers `409` with
   `code: "DESTINATION_EXISTS"`, keeps that file and discards the uploaded
-  parts. The `uploadId` of a ticket is an opaque id: send it back unchanged.
-  A ticket made with `overwrite: true` replaces the file as before.
+  parts. A `409` without a `code` means that another request changed the name
+  at that moment: start the upload again. The `uploadId` of a ticket is an
+  opaque id: send it back unchanged. A ticket made with `overwrite: true`
+  replaces the file as before.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
