@@ -185,6 +185,9 @@
     "/connections/{id}/test-connection": {
       "post": { "tags": ["Connections"], "summary": "Test SFTP connection", "description": "Verifies an SFTP connection with a live login. For an EMAIL connection this is a no-op that returns `success: false` with an explanatory message (still HTTP 200, not an error).", "operationId": "testConnection", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Connection result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestConnectionResponse" }, "example": { "success": true, "message": "Connected" } } } } } }
     },
+    "/connections/{id}/sign-in-attempts": {
+      "get": {"tags": ["Connections"], "summary": "List sign-in attempts", "operationId": "listSignInAttempts", "description": "The last attempts to sign in to a FileFeed-hosted SFTP login, newest first, with the reason of each refusal. Covers the last 30 days, and never starts before the connection was created. A new attempt shows up within about 20 seconds. An attempt with a username that no login has is not in any list. No password is included, also not a wrong one.", "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}}, {"name": "result", "in": "query", "required": false, "description": "Only attempts with this result. Left out: both.", "schema": {"type": "string", "enum": ["connected", "refused"]}}, {"name": "limit", "in": "query", "required": false, "description": "How many attempts to return.", "schema": {"type": "integer", "minimum": 1, "maximum": 200, "default": 50}}], "responses": {"200": {"description": "Sign-in attempts", "content": {"application/json": {"schema": {"$ref": "#/components/schemas/SignInAttemptList"}, "example": {"data": [{"at": "2027-01-04T09:12:31.204Z", "result": "refused", "method": "password", "sourceIp": "203.0.113.7", "keyFingerprint": null, "reason": "ip_not_allowed", "message": "The address 203.0.113.7 is not on the IP list of this login. Add it to the list, or ask your client to connect from an address that is on it."}], "hasMore": false, "username": "acme-yourco", "from": "2026-12-05T09:15:02.118Z"}}}}, "400": {"description": "The connection is not hosted by FileFeed (`code` is `HOSTED_SFTP_ONLY`), or a query parameter is not valid."}, "404": {"$ref": "#/components/responses/NotFound"}, "503": {"description": "The sign-in log could not be read (`code` is `SIGN_IN_LOG_UNAVAILABLE`). Try again in a minute."}}}
+    },
 
     "/clients": {
       "get": { "tags": ["Clients (deprecated)"], "summary": "List clients", "operationId": "listClients", "deprecated": true, "description": "**Deprecated** as of API version `2026-05-25`. Use [`GET /connections`](#tag/connections/get/connections) instead. Sunset: 2027-05-25.", "responses": { "200": { "description": "Clients", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Client" } }, "example": [ { "id": "cl_123", "name": "Acme" } ] } } } } },
@@ -664,6 +667,103 @@
         "type": "object",
         "properties": { "success": { "type": "boolean" }, "message": { "type": "string" } },
         "required": ["success", "message"]
+      },
+
+      "SignInAttempt": {
+        "type": "object",
+        "properties": {
+          "at": {
+            "type": "string",
+            "format": "date-time",
+            "description": "When it happened (UTC)."
+          },
+          "result": {
+            "type": "string",
+            "enum": [
+              "connected",
+              "refused"
+            ]
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "password",
+              "key"
+            ]
+          },
+          "sourceIp": {
+            "type": "string",
+            "nullable": true,
+            "description": "Address the client connected from."
+          },
+          "keyFingerprint": {
+            "type": "string",
+            "nullable": true,
+            "description": "Fingerprint of the SSH key that the client used, when the log has it."
+          },
+          "reason": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the attempt was refused; null when it worked. More values can be added: treat one you do not know as `unknown`.",
+            "enum": [
+              "ip_not_allowed",
+              "wrong_password",
+              "empty_password",
+              "no_key_on_login",
+              "key_not_accepted",
+              "login_disabled",
+              "login_expired",
+              "server_error",
+              "unknown",
+              null
+            ]
+          },
+          "message": {
+            "type": "string",
+            "nullable": true,
+            "description": "The reason in plain words, with what to do about it; null when it worked."
+          }
+        },
+        "required": [
+          "at",
+          "result",
+          "method",
+          "sourceIp",
+          "keyFingerprint",
+          "reason",
+          "message"
+        ]
+      },
+
+      "SignInAttemptList": {
+        "type": "object",
+        "properties": {
+          "data": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/SignInAttempt"
+            }
+          },
+          "hasMore": {
+            "type": "boolean",
+            "description": "There are older attempts than the ones returned."
+          },
+          "username": {
+            "type": "string",
+            "description": "The username these attempts were made with."
+          },
+          "from": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Start of the time that was searched."
+          }
+        },
+        "required": [
+          "data",
+          "hasMore",
+          "username",
+          "from"
+        ]
       },
 
       "SchemaDefinition": {

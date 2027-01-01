@@ -413,7 +413,7 @@ store, never in the code.
 | What you see | Likely cause | What to do |
 |---|---|---|
 | The connection hangs, then times out | A firewall on your network blocks outgoing port 22. | Ask your IT team to allow outgoing connections to `sftp.filefeed.io` on port 22. |
-| "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
+| "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Then ask the owner of the login: they can [see why a login cannot connect](#see-why-a-login-cannot-connect). |
 | "Connection refused" on port 21, or a message about TLS | The program is set to FTP or FTPS. | Set the protocol to SFTP and the port to 22. |
 | A warning that the host key has changed | You may not be talking to the server you think. | Stop. Do not accept the new key. Ask the owner of the login or [support@filefeed.io](mailto:support@filefeed.io). |
 | rclone sends every file again on each run | The server keeps the upload time as the modification time, so rclone sees every file as changed. | Add `--update` or `--size-only` to the command. See [Files that are sent again](#files-that-are-sent-again). |
@@ -425,3 +425,60 @@ You create the login as a hosted [connection](/automated-flows/sftp#2-connection
 in the dashboard or over the API. Over the API, the password is `awsPassword`,
 the public keys are `awsPublicKey` and the IP allow list is `ipWhitelist`. See
 [Create connection](/api-reference/connections/create-connection).
+
+### See why a login cannot connect
+
+Every attempt to sign in to a hosted login is listed, with the reason when it
+was refused. In the dashboard, open the menu of the connection and choose
+**Sign-in attempts**. Over the API:
+
+<CodeGroup>
+```bash curl
+curl "https://api.sftpsync.io/connections/CONNECTION_ID/sign-in-attempts?result=refused" \
+  -H "X-API-Key: $API_KEY"
+```
+
+```json Response
+{
+  "data": [
+    {
+      "at": "2027-01-04T09:12:31.204Z",
+      "result": "refused",
+      "method": "password",
+      "sourceIp": "203.0.113.7",
+      "keyFingerprint": null,
+      "reason": "ip_not_allowed",
+      "message": "The address 203.0.113.7 is not on the IP list of this login. Add it to the list, or ask your client to connect from an address that is on it."
+    }
+  ],
+  "hasMore": false,
+  "username": "acme-yourco",
+  "from": "2026-12-05T09:15:02.118Z"
+}
+```
+</CodeGroup>
+
+| `reason` | What happened |
+|---|---|
+| `ip_not_allowed` | The address is not on the IP allow list of the login. |
+| `wrong_password` | The password was not accepted. |
+| `empty_password` | The program sent an empty password. |
+| `no_key_on_login` | The client tried an SSH key, and the login has no keys. |
+| `key_not_accepted` | The SSH key is not on the login. `keyFingerprint` says which key it was. |
+| `login_disabled` | The login was turned off. |
+| `login_expired` | The expiry date of the login had passed. |
+| `server_error` | FileFeed could not check the sign-in. |
+| `unknown` | The log does not say why. |
+
+More reasons can be added. Treat one that you do not know as `unknown`.
+
+- The list covers the last 30 days, and a new attempt shows up within about 20
+  seconds.
+- An attempt with a wrong username belongs to no login, so it is not in the
+  list. If the list is empty, compare the host, the port and the username.
+- Some programs try an SSH key before the password. Then a refused key comes
+  right before a sign-in that works, and nothing is wrong.
+- A password is never stored or shown, also not a wrong one.
+
+An assistant can read the same list with the
+[MCP tool](/mcp-server/tools) `connections_sign_in_attempts`.
