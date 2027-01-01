@@ -13,7 +13,7 @@ are missing at the destination are created. A file of the same name at the
 destination is replaced.
 
 A rule copies the files that arrive after it is added. A copy that fails is
-tried again, up to 10 times in about 4 hours.
+tried again: 10 attempts in all, over about 4 hours.
 
 <Note>
   `GET /storage-forwarding/enabled` answers with `"enabled": true` when
@@ -27,9 +27,9 @@ tried again, up to 10 times in about 4 hours.
   <Tab title="Dashboard">
 
 1. Open **Activity**. In the box **Forwarding** choose **Add forwarding rule**.
-2. Give the rule a name and pick the connection.
+2. Give the rule a name and pick the hosted SFTP connection whose files you want copied.
 3. Pick the destination and fill in its fields. Each destination is described below.
-4. Press **Save and test**. FileFeed writes a small test file to the destination, removes it and shows the result.
+4. Press **Save and test**. FileFeed saves the rule, writes a small test file to the destination and shows the result. [Test a destination](#test-a-destination) says what the test does.
 
   </Tab>
   <Tab title="API">
@@ -61,7 +61,7 @@ curl -s -X POST https://api.sftpsync.io/storage-forwarding/rules/<rule id>/test 
 ```
 
 ```json
-{ "ok": true, "code": null, "message": null, "durationMs": 412 }
+{ "ok": true, "code": null, "message": null, "notice": null, "durationMs": 412 }
 ```
 
   </Tab>
@@ -79,7 +79,8 @@ storage account acmedatalake." The assistant uses `forwarding_rules_create` and
 
 A rule answers with the settings of its destination and never with a secret.
 A field such as `hasSasToken` says that a secret is stored. To replace a
-secret, send a new one. To keep it, leave it out.
+secret, send a new one. To keep it, leave it out. A new place for the files
+needs the secret again: see [Change a destination](#change-a-destination).
 
 ### Amazon S3
 
@@ -116,8 +117,8 @@ remote folder.
 | `sasToken` or `accountKey` | One of the two |
 
 **Permission to grant:** a shared access signature (SAS) for the container
-with the permissions **Create**, **Write** and **Delete**. Delete is used to
-remove the test file. Paste the SAS token, the part that starts with `sv=`.
+with the permissions **Create** and **Write**. With **Delete** as well, a test
+can remove its test file. Paste the SAS token, the part that starts with `sv=`.
 In place of a SAS token you can use one of the two access keys of the storage
 account. You find them under **Access keys**.
 
@@ -227,12 +228,77 @@ its own, so Google keeps its files only in a shared drive.
 A rule answers with `folderName`, `clientEmail` and `projectId`, so you can
 see which folder and which service account it uses.
 
-### Change a SharePoint, OneDrive or Google Drive destination
+## Test a destination
 
-To change a field of one of these three destinations, send the secret of the
-destination in the same request: `clientSecret` or `serviceAccountKey`.
-FileFeed then looks the destination up again. A request that changes a field
-and leaves the secret out is answered with 400 and the code `SECRET_REQUIRED`.
+A test writes a small file named `.filefeed-forwarding-test` to the
+destination and then removes it. The answer says whether the destination took
+the file. None of your files is copied, and the rule does not change.
+
+| Destination | What the test does |
+|---|---|
+| Amazon S3 | Writes the file under the prefix, then deletes it. If the key may not delete, the test passes and the file stays in the bucket |
+| SFTP server | Writes the file to the remote folder, then deletes it. If the user may not delete, the test passes and the file stays in the folder |
+| Azure Blob Storage | Writes the file under the prefix, then deletes it. If the credential may not delete, the test passes and `notice` says where the file is |
+| Google Cloud Storage | Writes the file under the prefix, then deletes it. If the service account may not delete, the test passes and `notice` says where the file is |
+| SharePoint | Writes the file to the folder of the rule, then deletes it. The file goes to the recycle bin of the site. If the app may not delete, the test fails |
+| OneDrive | Writes the file to the folder of the rule, then deletes it. The file goes to the recycle bin of the OneDrive. If the app may not delete, the test fails |
+| Google Drive | Writes the file to the folder, then moves it to the trash of the shared drive. If the service account may not do that, the test fails |
+
+`notice` is `null` when the test removed its file. A test file that stayed is
+safe to delete. The dashboard shows the sentence of `notice` next to the
+result.
+
+```json
+{
+  "ok": true,
+  "code": null,
+  "message": null,
+  "notice": "The test file could not be removed. It is at filefeed/payroll/.filefeed-forwarding-test in the container incoming-files. It is safe to delete.",
+  "durationMs": 530
+}
+```
+
+When the destination does not take the file, `ok` is `false`, and `code` and
+`message` say why.
+
+## Change a destination
+
+`PATCH /storage-forwarding/rules/{id}` changes only what you send. A stored
+secret stays when you leave it out, with one rule: a new place for the files
+needs the secret again, in the same request.
+
+| Destination | A new value for | needs |
+|---|---|---|
+| Amazon S3 | `bucket` or `accessKeyId` | `secretAccessKey` |
+| SFTP server | `host`, `port` or `username` | `password` or `privateKey` |
+| Azure Blob Storage | `accountName` or `container` | `sasToken` or `accountKey` |
+| Google Cloud Storage | `bucket` | `serviceAccountKey` |
+| SharePoint | any field of `sharepoint` | `clientSecret` |
+| OneDrive | any field of `onedrive` | `clientSecret` |
+| Google Drive | `folderId` | `serviceAccountKey` |
+
+A prefix, the region of an S3 bucket and the remote folder of an SFTP server
+change without the secret. For SharePoint, OneDrive and Google Drive FileFeed
+looks the destination up again when it gets the secret.
+
+Without the secret the answer is 400 and nothing changes:
+
+```json
+{
+  "statusCode": 400,
+  "message": "gcs.serviceAccountKey is required when bucket changes",
+  "error": "Bad Request",
+  "code": "SECRET_REQUIRED",
+  "fields": ["gcs.serviceAccountKey"]
+}
+```
+
+`fields` names the fields to send. Where it names two, one of them is enough.
+In the dashboard the form asks for the secret as soon as you change one of
+these fields.
+
+To move a rule to another kind of destination, send `destinationType` and the
+complete block of the new kind.
 
 ## See what was copied
 

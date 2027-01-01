@@ -285,6 +285,67 @@ For endpoint details and payload schemas, see the API Reference.
     const page = await filefeed.documents.browse({ connectionId: 'conn_1' });
     console.log(page.folders, page.files);
     ```
+
+    `createUploadTicket`, `move` and `rename` do not replace what is already at
+    the destination. The API answers `409` with `code: "DESTINATION_EXISTS"`,
+    `kind` (`"file"` or `"folder"`) and `path`. Pass `overwrite: true` to
+    replace the file, or to merge two folders (files of the same name are
+    replaced).
+
+    ```ts
+    await filefeed.documents.move({
+      connectionId: 'conn_1',
+      from: 'inbox/report.csv',
+      to: 'archive/report.csv',
+      overwrite: true,
+    });
+    ```
+
+    A file that is uploaded again under its old path while `move` or `rename`
+    runs stays there. The result then has `keptAtSource`, a list of paths: a
+    copy is at the destination, and the newest file is at the source. The field
+    is not there when there is no such file.
+
+    A ticket made without `overwrite` also cannot replace a file that takes
+    the name after the ticket. Send the PUT with the ticket's `headers` exactly
+    as returned:
+
+    ```ts
+    const ticket = await filefeed.documents.createUploadTicket({
+      connectionId: 'conn_1',
+      path: 'archive',
+      filename: 'report.csv',
+      contentType: 'text/csv',
+      size: bytes.length,
+    });
+    if (ticket.mode === 'single') {
+      const res = await fetch(ticket.url!, { method: 'PUT', headers: ticket.headers, body: bytes });
+      if (res.status === 412) {
+        // A file took the name after the ticket. It was not replaced.
+      }
+    }
+    ```
+
+    For a single PUT the headers hold `If-None-Match: *`. The URL is signed for
+    it, so storage refuses a PUT without it, and answers `412` when the name is
+    taken by then. A PUT that you send again after a lost answer gets `412` too
+    when the first one arrived: read the file's metadata before you report a
+    failure.
+
+    For a multipart upload, `completeUpload` rejects with `409` and
+    `code: "DESTINATION_EXISTS"`; that file is kept and the uploaded parts are
+    discarded. To replace the file, ask for a new ticket with
+    `overwrite: true`. A `409` without a `code` means that another request
+    changed the name at that moment: the parts are discarded too, start the
+    upload again. You may call `completeUpload` again for such a ticket: when
+    the upload is already complete it resolves like the first time and starts
+    no second pipeline run.
+
+    <Note>
+    `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
+    2.8.0**. With an older SDK the API answers the same, and TypeScript does
+    not know the fields.
+    </Note>
   </Accordion>
 
   <Accordion icon="file-magnifying-glass" title="files">
