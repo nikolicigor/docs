@@ -179,13 +179,12 @@ def filefeed_hook():
 
 ## When a call fails
 
-A call fails when your endpoint does not give a complete 2xx answer in time:
-another status, a redirect, a refused connection or a timeout. FileFeed waits
-up to 10 seconds for the next byte of the answer and up to 30 seconds for the
-whole answer. The body counts too: a 2xx status whose body is not finished in
-that time is a failure. An endpoint that sends its whole answer within 10
-seconds is always in time. FileFeed then sends the call again, up to five
-more times:
+A call succeeds when your endpoint answers with a 2xx status in time. Only the
+status counts: FileFeed does not use the body and does not wait for it. A call
+fails on another status, a redirect, a refused connection or a timeout. An
+endpoint that sends its status within 10 seconds of the request is always in
+time, and every call ends after 30 seconds. FileFeed sends a failed call again,
+up to five more times:
 
 | After failed attempt | FileFeed waits |
 |---|---|
