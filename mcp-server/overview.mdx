@@ -99,7 +99,7 @@ Two query parameters on the URL narrow what a client sees:
 
 The definitions of all 82 tools take room in the context of a model. There are two ways to keep them out until they are needed.
 
-**Tool search.** The model first sees only short text about the server, searches the tools when a task needs one, and loads what it finds. The search is a part of the client, not of this server.
+**Tool search.** The model does not get the tool definitions at the start. It searches the tools when a task needs one, and loads what it finds. The search is a part of the client, not of this server.
 
 - **Claude Code** and **Cursor** do this on their own. There is nothing to set. See [the Claude Code page](https://code.claude.com/docs/en/mcp#scale-with-mcp-tool-search) for the exceptions.
 - **The Claude API and the OpenAI Responses API** do it when your request asks for it: mark the server with `defer_loading` and add the search tool.
@@ -116,11 +116,12 @@ curl https://api.anthropic.com/v1/messages \
 {
   "model": "claude-opus-5-6",
   "max_tokens": 1000,
+  "system": "You can search for FileFeed tools: SFTP logins and email inboxes of our clients, their files and folders, share and upload links, which files arrived, forwarding, schemas, pipelines, failed imports, webhooks.",
   "messages": [{ "role": "user", "content": "Which files did Acme send this week?" }],
   "mcp_servers": [
     {
       "type": "url",
-      "url": "https://api.sftpsync.io/mcp",
+      "url": "https://api.sftpsync.io/mcp?readonly=true",
       "name": "filefeed",
       "authorization_token": "$FILEFEED_API_KEY"
     }
@@ -149,10 +150,11 @@ curl https://api.openai.com/v1/responses \
     {
       "type": "mcp",
       "server_label": "filefeed",
-      "server_description": "SFTP logins and email inboxes of our clients: their files and folders, share and upload links, which files arrived, forwarding, schemas, pipelines, failed imports, webhooks.",
-      "server_url": "https://api.sftpsync.io/mcp",
+      "server_description": "SFTP logins and email inboxes of our clients, their files and folders, share and upload links, which files arrived, forwarding, schemas, pipelines, failed imports, webhooks.",
+      "server_url": "https://api.sftpsync.io/mcp?readonly=true",
       "authorization": "$FILEFEED_API_KEY",
-      "defer_loading": true
+      "defer_loading": true,
+      "require_approval": "never"
     },
     { "type": "tool_search" }
   ]
@@ -162,7 +164,12 @@ EOF
 
 </CodeGroup>
 
-The token is an OAuth access token of your app or your FileFeed API key. The key can do everything your user can do, so add `?readonly=true` to the URL when the model only has to read. Before the search, OpenAI shows the model only the label and the description of the server: name your topics in `server_description`. The formats are in the [Claude](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [OpenAI](https://developers.openai.com/api/docs/guides/tools-tool-search) documentation.
+- **Topics.** Before the search, the model knows the topics of the server only from your request. Name them in `system` (Claude) or in `server_description` (OpenAI).
+- **Token.** It is your FileFeed API key, or the OAuth access token that your app got when a FileFeed user signed in and allowed it.
+- **Access.** The key can do everything your user can do. The examples use `?readonly=true`, so the model can only read. Remove it when the model must also create or change things.
+- **Approval.** OpenAI asks for your approval of each call unless you set `require_approval`. The example sets it to `never` because the model can only read.
+
+The formats are in the [Claude](https://platform.claude.com/docs/en/agents-and-tools/mcp-connector) and [OpenAI](https://developers.openai.com/api/docs/guides/tools-tool-search) documentation.
 
 **Fewer tools.** In a client without tool search, or when you need only one part of FileFeed, use `?toolsets=` from the table above.
 
