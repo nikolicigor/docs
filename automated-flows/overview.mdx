@@ -1,67 +1,29 @@
 ---
-title: "Overview"
-description: "Learn about FileFeed's automated file processing workflows"
+title: "File feeds"
+description: "A file arrives by hosted SFTP or as an email attachment, a pipeline maps it to your schema, a signed webhook says the run is ready, and you fetch the rows over the API or the SDK"
 ---
 
-## What are Automated Flows?
+## What is a file feed?
 
-Automated Flows allow you to set up file processing workflows that run automatically without manual intervention. Files are processed based on triggers like file uploads, scheduled intervals, or external system events.
+A file feed turns the files a client sends you into JSON rows in the shape of your schema. File feeds were called Automated Flows before.
 
-## Key Benefits
+A file is processed when it arrives. There is no schedule to set. An outbound pipeline starts from your side: your backend pushes JSON over the API, and the pipeline runs when the upload is complete.
 
-<Columns cols={2}>
-  <Card
-    title="Hands-off Processing"
-    icon="robot"
-  >
-    Set up once and let FileFeed handle file processing automatically.
-  </Card>
-  <Card
-    title="Multiple Triggers"
-    icon="bolt"
-  >
-    Process files based on uploads, schedules, or external events.
-  </Card>
-  <Card
-    title="Scalable Processing"
-    icon="chart-line"
-  >
-    Handle large volumes of files with automatic scaling.
-  </Card>
-  <Card
-    title="Integration Ready"
-    icon="plug"
-  >
-    Connect with SFTP, APIs, and other external systems.
-  </Card>
-</Columns>
+## How it works
 
-## How it Works
+1. **A file arrives.** The client uploads it to the pipeline's folder on hosted SFTP, or sends it as an email attachment to the inbound address of the connection.
+2. **The pipeline maps it.** A pipeline links a connection to a schema. It maps each file to your schema with the field mappings and transforms you set.
+3. **A signed webhook says the run is ready.** The message carries the run id, the file name, the row count and the status. It does not carry the rows.
+4. **You fetch the rows.** Your code reads them as JSON over the REST API or the SDK, one page at a time.
 
-1. **Configure the Flow** - Set up your processing rules and triggers
-2. **Define Input Sources** - Specify where files come from (SFTP, API, etc.)
-3. **Set Processing Rules** - Define how files should be processed
-4. **Configure Outputs** - Specify where processed data should go
-5. **Monitor & Manage** - Track processing status and manage flows
+This page is about files that go through a pipeline. For a hosted SFTP folder with no pipeline, see [Connect to hosted SFTP](/automated-flows/sftp-clients) and the [File arrival webhook](/automated-flows/file-arrival-webhook).
 
 ## Supported Integrations
 
 - **SFTP (Inbound)** - Senders upload files to dedicated SFTP folders per connection
-- **Email (Inbound)** - Senders email files to a dedicated inbound address per connection; FileFeed validates the message and runs the attachment through the pipeline
+- **Email (Inbound)** - Senders email files to a dedicated inbound address per connection; FileFeed validates the message and runs the first attachment through the pipeline
 - **API (Outbound)** - Your backend pushes JSON data via the multipart upload API
 - **Webhooks** - Receive notifications when files are processed
-- **Cloud Storage** - Coming soon
-
-## Flow Types
-
-### Scheduled Flows
-Process files at regular intervals (hourly, daily, weekly, etc.)
-
-### Event-driven Flows
-Process files when specific events occur (file upload, API call, etc.)
-
-### Continuous Flows
-Monitor directories or endpoints continuously for new files
 
 ## Architecture
 
@@ -92,7 +54,7 @@ Sender emails a file to {connection}@in.filefeed.io
 
 A rejected message (sender not allow-listed, disallowed attachment format,
 subject-filter miss, or no attachment) is recorded as a **failed** pipeline run
-so it's visible in **Dashboard → Pipeline Runs** alongside successful ones — see
+so it's visible in **Dashboard → Pipeline Runs** alongside successful ones. See
 [Email Flow](/automated-flows/email).
 
 ### Outbound (API)
