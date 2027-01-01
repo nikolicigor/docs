@@ -14,8 +14,9 @@ version `2026-05-25`. This page uses the new name throughout. See the
 An **Email connection** is a [Connection](/automated-flows/sftp#2-connections)
 whose `type` is `EMAIL`. Instead of uploading over SFTP, senders **email a file**
 to a dedicated inbound address. FileFeed receives the message, validates it, and
-runs the first attachment through the connection's pipeline. This is the same
-Schema → Mappings → Transforms → Webhook flow as every other channel.
+runs each attachment in an accepted format through the connection's pipeline.
+This is the same Schema → Mappings → Transforms → Webhook flow as every other
+channel.
 
 It's the lowest-friction way to onboard a sender: there are no credentials to
 issue. You give them an address, they email files to it.
@@ -23,7 +24,7 @@ issue. You give them an address, they email files to it.
 ```
 Sender emails a file to {connection}@in.filefeed.io
   → FileFeed validates sender / attachment format / subject
-    → Pipeline (Schema + Mappings + Transforms)   (first attachment)
+    → Pipeline (Schema + Mappings + Transforms)   (once per attachment)
       → Processing & Validation
         → Webhook Event (signed)
           → Fetch processed data via API/SDK
@@ -162,12 +163,16 @@ When a message arrives, FileFeed:
 1. **Routes** it to the connection by the inbound address. An address that
    matches no connection is dropped.
 2. **Validates the envelope**, in order: allowed senders → attachment format →
-   subject filter.
-3. **Processes the first attachment** through the connection's active inbound
-   pipeline. (Today only the first attachment is processed; additional
-   attachments are ignored.)
-4. **Emits a signed webhook** on completion, exactly like the SFTP and outbound
-   flows. See [Webhook Listener](/automated-flows/sftp#webhook-listener) and
+   subject filter. The sender and the subject are checked once for the
+   message. The format is checked for each attachment.
+3. **Processes every attachment in an accepted format** through the
+   connection's active inbound pipeline: one pipeline run per attachment, in
+   the order of the message. An attachment in another format, such as a logo
+   from a signature, is left out and does not fail the message. When two
+   attachments of one message have the same name, the second is stored as
+   `name (1).csv`, so each run keeps its own file.
+4. **Emits a signed webhook** when each run completes, exactly like the SFTP
+   and outbound flows. See [Webhook Listener](/automated-flows/sftp#webhook-listener) and
    [Retrieve processed data](/automated-flows/sftp#retrieve-processed-data).
    The mechanics are identical once a file is in the pipeline.
 
@@ -180,18 +185,26 @@ with the reason in the run's error message:
 | Reason | What happened |
 | --- | --- |
 | `Sender ... is not in the allow list` | The `From` address didn't match `emailAllowedSenders` |
-| `Attachment format .ext is not allowed` | The attachment's extension isn't in `emailAllowedFormats` |
+| `Attachment format .ext is not allowed` | No attachment of the message has an extension in `emailAllowedFormats`. The run names the first attachment |
 | `Subject does not match filter "..."` | The subject didn't contain `emailSubjectFilter` |
 | `Email contained no attachment` | The message had no attachment to process |
 
-A message sent to an address that matches **no** connection, or to a connection
-with no active inbound pipeline, is dropped without a run (there's nothing to
-attribute it to).
+A message sent to an address that matches **no** connection is dropped. A
+message to a connection with no active inbound pipeline makes no run (there's
+nothing to attribute it to). Where the email inbox is on for your workspace
+(`features.emailInbox` in `GET /account`), its attachments in an accepted
+format are kept as plain files under `inbox/<date>/` in the connection's
+storage. Otherwise the message is dropped.
 
 ## Browse received files
 
 Attachments received by an email connection are retained and browsable the same
 way as SFTP drives, in the dashboard's **Documents** view for that connection.
+
+Where the activity log is on for your workspace (`GET /storage-events/enabled`),
+each stored attachment is also listed on **Activity** and by
+`GET /storage-events`, about a minute after the message. See
+[File arrival webhook](/automated-flows/file-arrival-webhook#files-that-come-by-email).
 
 ## Checklist
 

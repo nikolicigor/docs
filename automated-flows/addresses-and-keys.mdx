@@ -13,13 +13,12 @@ This page has the answers.
 |---|---|
 | Host | `sftp.filefeed.io` |
 | Port | `22` |
-| Protocol | SFTP. No FTP, no FTPS. |
-| Earlier host name | `sftp.sftpsync.io`. Same server, same host key, still in service. |
+| Protocol | SFTP |
 
 The IP addresses behind the host name can change, and every workspace shares
 them. Ask the client to allow the host name. If their firewall takes addresses
 only, they look the name up at the time of the change and look again if a
-connection stops. A dedicated IP address for one workspace is not available.
+connection stops.
 
 You can put the server behind a name of your own with one DNS record. See
 [Your own host name](/automated-flows/sftp-clients#your-own-host-name).
@@ -32,8 +31,7 @@ The RSA host key of the server has this fingerprint:
 SHA256:NN0/nVPL0oMRXIidcO3n9Sumqgrr8azAFBAa7XHsJVE
 ```
 
-It is the same under `sftp.filefeed.io`, under `sftp.sftpsync.io` and under a
-host name of your own. To read it yourself:
+It is the same under `sftp.filefeed.io` and under a host name of your own. To read it yourself:
 
 ```bash
 ssh-keyscan -t rsa sftp.filefeed.io 2>/dev/null | ssh-keygen -lf -
