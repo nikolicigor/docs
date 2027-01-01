@@ -22,6 +22,24 @@ The server speaks SFTP on port 22. Each login opens in its own private
 folder, shown as `/`.
 </Note>
 
+## If you got a setup link
+
+The owner of the login can send you a link that starts with
+`https://` and has `/setup/` in it. On that page you see the host, the port and
+your username, and you choose how you sign in:
+
+- **Add my SSH public key.** Paste one line, the content of your `.pub` file.
+  The private key stays on your computer.
+- **Create a password.** The page shows it once. Copy it into your SFTP program
+  before you close the page.
+
+Then sign in with your SFTP program and press **Test** on the page. It says that
+the sign-in worked, or why it was refused. A sign-in takes some seconds to show
+up there.
+
+The link works once. For another key or a new password, ask the owner of the
+login for a new link.
+
 ## The host key question
 
 Every program asks whether to trust the host key of the server on the first

@@ -146,6 +146,53 @@ curl -X PATCH "https://api.sftpsync.io/connections/CONNECTION_ID" \
   connection that you read earlier, its old values come back too: a login that
   was disabled in between is open again.
 
+#### Let the client set up the login
+
+With a setup link you never see or send a password. Your client opens the link,
+sees the details of the login, and adds an SSH public key or gets a password.
+
+In the dashboard, open the menu of the connection and choose **Setup link**.
+Pick what the client can do and how long the link works, create the link, and
+send it to the person who sets up the login. The address is shown once.
+
+Over the API:
+
+```bash
+# a login that nobody can use yet
+curl -X POST "https://api.sftpsync.io/connections" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Acme", "type": "SFTP", "useHostedSFTP": true, "setupLater": true }'
+
+# the link for the client
+curl -X POST "https://api.sftpsync.io/connections/CONNECTION_ID/login-setup-links" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "methods": ["KEY", "PASSWORD"] }'
+```
+
+The answer holds the address in `url`. It is only in this answer.
+
+- **A link works once**, for 7 days if you do not set `expiresAt`, and for 30
+  days at most. After the setup the page shows the login and a sign-in test
+  until the link expires. It never shows a password again.
+- **A key is added** to the keys that are on the login. **A password replaces**
+  the one that is there, and the old one stops working. The dashboard says so
+  before you create the link, and the API returns `credentials.hasPassword`.
+- **You get an email** when the link is used: when, and if it was a key or a
+  password.
+- **You can revoke a link** at any time. Then its page shows nothing.
+- The page shows the name of your workspace, the login, what it may do and until
+  when. It shows no files, no other keys and no IP list.
+- Who has the link can set up the login. Send it to that person only.
+- A link does not open a login that is disabled or expired.
+
+<Note>
+Setup links are turned on per workspace. Until yours has them, the API returns
+`404` with the code `SETUP_LINKS_NOT_ENABLED`. Contact
+[support@filefeed.io](mailto:support@filefeed.io) to turn them on.
+</Note>
+
 ### 3. Schemas
 
 A **Schema** defines the structure and 
