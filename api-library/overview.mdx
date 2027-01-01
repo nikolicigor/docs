@@ -332,9 +332,7 @@ For endpoint details and payload schemas, see the API Reference.
     discarded. To replace the file, ask for a new ticket with
     `overwrite: true`. A `409` without a `code` means that another request
     changed the name at that moment: the parts are discarded too, start the
-    upload again. You may call `completeUpload` again for such a ticket: when
-    the upload is already complete it resolves like the first time and starts
-    no second pipeline run.
+    upload again.
 
     <Note>
     `overwrite` is in the parameter types from **`@filefeed/sdk` 2.8.0**. With
