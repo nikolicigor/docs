@@ -1,11 +1,19 @@
 ---
 title: "Quick Start"
-description: "Get up and running with FileFeed in minutes"
+description: "Create a FileFeed account, get an API key and pick a way in: hosted SFTP, file feeds, the React importer, the REST API or the MCP server"
 ---
 
 ## Get started with FileFeed
 
-Follow these simple steps to integrate FileFeed into your application.
+FileFeed has five ways in. Each has its own page:
+
+- [Hosted SFTP](/automated-flows/sftp-clients): each client gets a login and a private folder to send you files.
+- [File feeds](/automated-flows/overview): a pipeline maps each file a client sends by SFTP or email to your schema, and you fetch the rows as JSON.
+- [React importer](/embedded-importers/overview): a CSV and Excel importer inside your own React app.
+- [REST API](/api-reference/introduction) and [TypeScript SDK](/api-library/overview): manage connections, files, schemas, pipelines and webhooks from your code.
+- [MCP server](/mcp-server/overview): connect Claude, ChatGPT, Codex, Cursor or another MCP client to your workspace.
+
+The steps below take you from an account and an API key to a first integration.
 
 ### Step 1: Create your account
 
@@ -14,7 +22,7 @@ Follow these simple steps to integrate FileFeed into your application.
     Create your FileFeed account to get started with our platform.
     
     1. Visit our [dashboard](https://filefeed.io/signup)
-    2. Sign up with your **company email** — registration requires a work email
+    2. Sign up with your **company email**. Registration requires a work email
        address; public providers (gmail.com, outlook.com, etc.) are rejected.
   </Accordion>
   <Accordion icon="key" title="Get your API key">
@@ -34,10 +42,10 @@ Follow these simple steps to integrate FileFeed into your application.
       Learn how to integrate FileFeed into your React applications.
     </Card>
   </Accordion>
-  <Accordion icon="cog" title="Automated Flows">
-    Set up automated file processing workflows with SFTP and other integrations.
+  <Accordion icon="cog" title="File feeds">
+    Set up a pipeline that processes the files your clients send by SFTP or email.
     
-    <Card title="SFTP Flow" icon="server" href="/automated-flows/sftp-flow">
+    <Card title="SFTP Flow" icon="server" href="/automated-flows/sftp">
       Set up automated file processing with SFTP integration.
     </Card>
   </Accordion>
@@ -65,11 +73,11 @@ Now that you have FileFeed set up, explore these features:
   Integrate FileFeed into your React applications.
 </Card>
 
-<Card title="Automated Flows" icon="cog" href="/automated-flows/overview">
-  Set up automated file processing workflows.
+<Card title="File feeds" icon="cog" href="/automated-flows/overview">
+  What happens to a file sent by SFTP or email.
 </Card>
 
-<Card title="SFTP Flow" icon="server" href="/automated-flows/sftp-flow">
+<Card title="SFTP Flow" icon="server" href="/automated-flows/sftp">
   Configure SFTP-based file processing.
 </Card>
 
