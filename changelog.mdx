@@ -141,7 +141,8 @@ These shipped within `2026-05-25` and are backwards compatible:
   (`useHostedSFTP: false`) takes `inboundPollingEnabled`, `inboundPollingFolder`
   and `inboundPollingIntervalMinutes` on create and update, and returns
   `inboundPolling` with the last pull and its error. It is off by default, also
-  for every connection that exists already. See
+  for every connection that exists already: `inboundPollingEnabled` reads
+  `false` there now. See
   [Pull files from your own SFTP server](/automated-flows/sftp#pull-files-from-your-own-sftp-server).
 
 #### Behaviour change on every version
