@@ -1,6 +1,6 @@
 ---
 title: "Connect to hosted SFTP"
-description: "The four values an SFTP program needs, and where they go in FileZilla, WinSCP, Cyberduck, the command line, Python and Node"
+description: "The four values an SFTP program needs, and where they go in FileZilla, WinSCP, Cyberduck, the command line, rclone, Python and Node"
 ---
 
 This page is for the person who signs in to a hosted SFTP login: the sender of
@@ -176,6 +176,124 @@ Connect once by hand from the same user account before you schedule the job.
 That first connection stores the host key, and the job then runs with no
 question.
 
+## rclone
+
+[rclone](https://rclone.org) is an open source command line program that copies
+and syncs folders. It reaches hosted SFTP through its SFTP backend. The settings
+on this page were tested with rclone 1.76.1 against `sftp.filefeed.io`.
+
+Use rclone 1.68 or newer. `rclone version` prints yours. The rclone package of
+Debian and Ubuntu can be older, so install from [rclone.org](https://rclone.org/downloads/)
+there.
+
+Add a remote to the rclone config file. `rclone config file` prints where that
+file is.
+
+<CodeGroup>
+
+```ini Password
+[filefeed]
+type = sftp
+host = sftp.filefeed.io
+user = acme-yourco
+pass = PASTE_THE_OUTPUT_OF_RCLONE_OBSCURE
+known_hosts_file = ~/.ssh/known_hosts
+shell_type = none
+set_modtime = false
+```
+
+```ini SSH key
+[filefeed]
+type = sftp
+host = sftp.filefeed.io
+user = acme-yourco
+key_file = ~/.ssh/id_ed25519
+known_hosts_file = ~/.ssh/known_hosts
+shell_type = none
+set_modtime = false
+```
+
+</CodeGroup>
+
+For a password, run `rclone obscure 'YOUR_PASSWORD'` and paste the line it
+prints after `pass =`. In the Windows command prompt use double quotes. rclone
+does not read a plain password from the config file. The line is hidden, not
+encrypted: anyone who has the config file can read the password with
+`rclone reveal`, so keep the file private. The command also stays in the
+history of your shell.
+
+The last three lines fit rclone to this server:
+
+| Setting | Why |
+|---|---|
+| `known_hosts_file` | rclone does not check the host key unless you name a file. Connect once with the `sftp` command first, so the key is in `~/.ssh/known_hosts`. See [The host key question](#the-host-key-question). |
+| `shell_type = none` | The server speaks SFTP only and runs no shell commands. This line tells rclone not to try one. |
+| `set_modtime = false` | The server keeps the time of the upload as the modification time of a file. It does not take the time of your local file. This line tells rclone not to try to set it. |
+
+Then copy a folder up, or pull one down:
+
+```bash
+# send what is new or newer than the copy on the server
+rclone copy /data/exports filefeed:exports --update
+
+# send, then remove the local copy
+rclone move /data/outbox filefeed:inbox
+
+# download what is on the server, without the parts of cut uploads
+rclone copy filefeed:exports /data/received --exclude "*.partial"
+```
+
+The server has no checksum commands. `rclone check` compares sizes only, and
+`rclone check --download` compares the bytes. `rclone about` is not supported.
+
+### Files that are sent again
+
+rclone compares modification times, and the time on the server is the time of
+the upload, which almost never equals the time of your local file. With no
+extra flag, `rclone copy` and `rclone sync` send almost every file again on
+every run. Each file that is sent again is a new arrival: one more row in
+Activity and one more [file arrival webhook](/automated-flows/file-arrival-webhook).
+
+Two flags stop the repeats, and each has a blind spot:
+
+| Flag | Sends a file when | What it misses |
+|---|---|---|
+| `--update` | Your local copy is newer than the one on the server. | A changed file whose modification time is older than its last upload, also when the size differs. That happens with a file that was restored, unpacked or copied with its old time. The flag compares the clock of your machine with the clock of the server, so keep yours correct. |
+| `--size-only` | The sizes differ. | A change that keeps the size. |
+
+Both flags compare with the copy on the server. A file that was deleted or
+moved there is sent again.
+
+The way with no blind spot is to write each export under a new name.
+`rclone move` then sends each file once and removes the local copy.
+
+`rclone sync` also deletes from the folder on the server every file that is not
+in your local folder. Use `rclone copy` unless you want that.
+
+### Uploads that are cut
+
+rclone uploads a file under a temporary name that ends in `.partial` and
+renames it when the upload is complete. When an upload is cut, the part stays
+on the server under the `.partial` name. The next run sends the file again
+under its real name. It removes the part only when the local file did not
+change in between.
+
+A part that stays shows as an arrival, so skip names that end in `.partial` in
+the code that receives the webhook. To remove the parts that stay, run this
+when no upload runs:
+
+```bash
+rclone delete filefeed:exports --include "*.partial"
+```
+
+Put your own folder in place of `exports`. Add `--dry-run` first to see the
+names.
+
+Do not add `--inplace`. With it a cut upload leaves the part under the final
+name, and `--update` then skips the file because the copy on the server is
+newer. An rclone older than 1.63 always uploads under the final name and has
+the same fault.
+
 ## Python
 
 These examples use paramiko, an open source SFTP library. It is not a FileFeed
@@ -298,6 +416,7 @@ store, never in the code.
 | "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
 | "Connection refused" on port 21, or a message about TLS | The program is set to FTP or FTPS. | Set the protocol to SFTP and the port to 22. |
 | A warning that the host key has changed | You may not be talking to the server you think. | Stop. Do not accept the new key. Ask the owner of the login or [support@filefeed.io](mailto:support@filefeed.io). |
+| rclone sends every file again on each run | The server keeps the upload time as the modification time, so rclone sees every file as changed. | Add `--update` or `--size-only` to the command. See [Files that are sent again](#files-that-are-sent-again). |
 | The login works but the folder is empty | Each login opens in its own private folder. | This is normal on a new login. Upload a test file. |
 
 ## For the owner of the login
