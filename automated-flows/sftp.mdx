@@ -349,8 +349,8 @@ The folder has the name of the pipeline:
   not written there and the run is still complete. A file whose name ends in
   `_processed` is never taken as an input.
 - While the pull is on, what you upload, move or delete in Documents stays in
-  FileFeed. Without a pull, Documents makes each of these changes on your server
-  too.
+  FileFeed, and so it does after you switch the pull off. On a connection that
+  never pulled, Documents makes each of these changes on your server too.
 
 ### See how it goes
 
@@ -382,8 +382,9 @@ one email to the admins of the workspace. It does not try again on its own.
 - If you fixed the login on the server, press **Save and start again** in the
   dashboard, or send `{"inboundPollingEnabled": true}`.
 
-A server that does not answer is not paused. FileFeed tries it again after the
-interval, or after 30 minutes when the interval is longer.
+A server that does not answer, or that limits how many logins it takes, is not
+paused. FileFeed tries it again after the interval, or after 30 minutes when the
+interval is longer.
 
 ## Webhook Listener
 

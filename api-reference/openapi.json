@@ -642,7 +642,7 @@
           "intervalMinutes": { "type": "integer", "description": "Minutes between two pulls." },
           "lastPullAt": { "type": "string", "format": "date-time", "nullable": true, "description": "When the last pull was. Null = none yet." },
           "lastSuccessAt": { "type": "string", "format": "date-time", "nullable": true, "description": "When the last pull with no error was." },
-          "lastErrorCode": { "type": "string", "nullable": true, "enum": ["login_refused", "unreachable", "host_not_found", "host_not_allowed", "no_server", "no_credentials", "not_ready", "no_pipeline", "folder_missing", "folder_unreadable", "file_too_large", "file_failed", "internal", null], "description": "What went wrong in the last pull. Null = nothing. New values can be added." },
+          "lastErrorCode": { "type": "string", "nullable": true, "enum": ["login_refused", "login_limited", "unreachable", "host_not_found", "host_not_allowed", "no_server", "no_credentials", "not_ready", "no_pipeline", "folder_missing", "folder_unreadable", "file_too_large", "file_failed", "internal", null], "description": "What went wrong in the last pull. Null = nothing. New values can be added." },
           "lastError": { "type": "string", "nullable": true, "description": "The same in one sentence, with the folder or the file it is about." },
           "pausedAt": { "type": "string", "format": "date-time", "nullable": true, "description": "Set when the server refused the login three times in a row. Nothing is pulled until a new password, key, host, port or username is saved, or inboundPollingEnabled: true is sent." }
         },
