@@ -468,6 +468,7 @@ curl "https://api.sftpsync.io/connections/CONNECTION_ID/sign-in-attempts?result=
 | `login_disabled` | The login was turned off. |
 | `login_expired` | The expiry date of the login had passed. |
 | `server_error` | FileFeed could not check the sign-in. |
+| `pending` | The attempt is new, and its reason is not in the log yet. Ask again in about 10 seconds. |
 | `unknown` | The log does not say why. |
 
 More reasons can be added. Treat one that you do not know as `unknown`.

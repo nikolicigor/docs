@@ -704,7 +704,7 @@
           "reason": {
             "type": "string",
             "nullable": true,
-            "description": "Why the attempt was refused; null when it worked. More values can be added: treat one you do not know as `unknown`.",
+            "description": "Why the attempt was refused; null when it worked. `pending` means that the reason is not in the log yet: ask again in about 10 seconds. More values can be added: treat one you do not know as `unknown`.",
             "enum": [
               "ip_not_allowed",
               "wrong_password",
@@ -714,6 +714,7 @@
               "login_disabled",
               "login_expired",
               "server_error",
+              "pending",
               "unknown",
               null
             ]
