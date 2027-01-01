@@ -168,6 +168,24 @@ def filefeed_hook():
 
 </CodeGroup>
 
+## Test your receiver
+
+Send one sample event and read what your receiver answered:
+
+```bash
+curl -s -X POST "https://api.sftpsync.io/webhooks/<webhook id>/test" \
+  -H "X-API-Key: $API_KEY"
+```
+
+The sample has `"event": "TEST"` and the same headers and signature as a real
+call, so your signature check runs too. `data` holds `test: true` and the id and
+name of the webhook, and no file. The answer has `success`, `statusCode`,
+`errorMessage`, `durationMs` and the first 1000 characters of the body your
+receiver sent. A test waits 10 seconds at most, and you can send 10 a minute.
+
+In the dashboard it is the button **Send test** in the row of the webhook. An
+assistant uses `webhooks_test`.
+
 ## Timing and limits
 
 - FileFeed looks at the storage of each connection about once a minute. Expect the call about a minute after the upload ends.

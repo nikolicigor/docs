@@ -1,11 +1,11 @@
 ---
 title: "Available Tools"
-description: "The 80 tools of the hosted FileFeed MCP server, by group"
+description: "The 82 tools of the hosted FileFeed MCP server, by group"
 ---
 
 ## Tool Reference
 
-The hosted MCP server at `https://api.sftpsync.io/mcp` has **80 tools** in 14 groups: 37 read, 43 write, and 13 of the write tools delete something. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
+The hosted MCP server at `https://api.sftpsync.io/mcp` has **82 tools** in 14 groups: 37 read, 45 write, and 13 of the write tools delete something. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
 
 The **Kind** column says what a tool does to the workspace:
 
@@ -73,6 +73,7 @@ Tool group: `storage`
 | `storage_links_list` | read | List share and upload links |
 | `storage_links_retrieve` | read | Get share or upload link |
 | `storage_links_create` | write | Create share or upload link |
+| `storage_links_update` | write | Change the expiry, password or use limit of a link |
 | `storage_links_revoke` | write, deletes | Revoke share or upload link |
 
 ## Activity
@@ -162,6 +163,7 @@ Tool group: `feeds`
 | `webhooks_create` | write | Create webhook |
 | `webhooks_update` | write | Update webhook |
 | `webhooks_remove` | write, deletes | Delete webhook |
+| `webhooks_test` | write | Send a test event to a webhook |
 | `webhooks_list_deliveries` | read | List webhook deliveries |
 | `webhooks_subscribe_zapier` | write | Subscribe Zapier to pipeline run events |
 | `webhooks_unsubscribe_zapier` | write, deletes | Unsubscribe Zapier from pipeline run events |
