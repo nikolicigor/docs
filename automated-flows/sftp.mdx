@@ -104,7 +104,9 @@ on the FileFeed server. The connection form in the dashboard selects hosted
 SFTP by default. For a **self-hosted** connection (`useHostedSFTP: false`)
 FileFeed connects to your own server to deliver files, for example the result
 file of an [outbound pipeline](/automated-flows/outbound). Supply `sftpHost`,
-`sftpPort`, `sftpRemotePath`, and credentials on create/update.
+`sftpPort`, `sftpRemotePath`, and credentials on create/update. When you change
+`sftpHost`, `sftpPort` or `sftpUsername` later, send the password or private key
+in the same request: the stored one is not used with a new address.
 </Note>
 
 ### 3. Schemas

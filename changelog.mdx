@@ -61,6 +61,15 @@ The "Connection" rename.
 - Connection responses no longer return stored credentials
   (`sftpPassword` / `sftpPrivateKey` / `sftpPassphrase` / `awsPassword`).
   They are write-only: set via create/update, never read back.
+- **A new address needs the secret again.** `PATCH /connections/:id` with a new
+  `sftpHost`, `sftpPort` or `sftpUsername` used to keep the stored SFTP password
+  or key and use it with the new address. Now the request must hold
+  `sftpPassword` or `sftpPrivateKey` too, and stored ones that it does not
+  replace are removed. In the same way, `PATCH /webhooks/:id` with a new `url`
+  must hold `headers` when the webhook has extra headers (`{}` removes them).
+  Without it the answer is `400` with `code: "SECRET_REQUIRED"` and `fields`,
+  and nothing is changed. Sending the stored address again is not a change.
+  This holds on every `FileFeed-Version`.
 
 ### Sunset
 - API version `2024-09-01` is scheduled for sunset on **2027-05-25**.
@@ -127,6 +136,39 @@ These shipped within `2026-05-25` and are backwards compatible:
   sourced and static-value mappings. Gated per workspace: until the feature is
   enabled for you, saving a pipeline that uses `sources` returns `400`. Contact
   [support@filefeed.io](mailto:support@filefeed.io) to enable it.
+
+#### Behaviour change on every version
+
+- **Documents no longer replace a file without being told to.**
+  `POST /documents/upload-url`, `POST /documents/move` and
+  `POST /documents/rename` used to replace what was already at the
+  destination. Now an upload to a file name that is taken, a move or rename of
+  a file onto a file, and a move or rename of a folder onto a folder answer
+  `409` with `code: "DESTINATION_EXISTS"`, `kind` (`"file"` or `"folder"`) and
+  `path`. Nothing is changed by such a call. Send `overwrite: true` in the
+  body to replace the file, or to merge the two folders (files of the same
+  name are replaced). This applies to every `FileFeed-Version`, because the
+  old behaviour lost data without a word. If your integration relies on a
+  replace, add `overwrite: true`. The field is in the types of
+  `@filefeed/sdk` from 2.8.0; the MCP tools `documents_create_upload_ticket`,
+  `documents_write_text`, `documents_move` and `documents_rename` take it too.
+- **An upload cannot replace a file that takes its name after the ticket.**
+  An upload ticket made without `overwrite` is bound to the name being free
+  when the file is written, not only when the ticket is made. For a single
+  PUT, send the `headers` of the ticket exactly as returned: they hold
+  `If-None-Match: *`, storage refuses the PUT without it, and answers `412`
+  when the name is taken by then. For a multipart upload,
+  `POST /documents/upload-complete` answers `409` with
+  `code: "DESTINATION_EXISTS"`, keeps that file and discards the uploaded
+  parts. A `409` without a `code` means that another request changed the name
+  at that moment: start the upload again. The `uploadId` of a ticket is an
+  opaque id: send it back unchanged. A ticket made with `overwrite: true`
+  replaces the file as before.
+- **A move keeps a file that is uploaded again while it runs.**
+  `POST /documents/move` and `POST /documents/rename` copy a file and then
+  delete the version they started with. A newer file under the same path stays,
+  and the answer lists that path in the new field `keptAtSource`. The field is
+  not there when there is no such file.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
