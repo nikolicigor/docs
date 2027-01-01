@@ -335,12 +335,15 @@ The folder has the name of the pipeline:
 
 - The first pull takes every file that is in the folder. Later pulls take the
   new ones.
-- A file name is taken once for each pipeline. A file that replaces another one
-  under the same name is not taken again, so give each file its own name, for
-  example with the date in it. The part before the extension must be new too:
-  after `orders.csv`, a file `orders.json` is not taken.
+- A file that you replace under the same name is taken again. FileFeed sees it by
+  the size and the change time of the file. A file that did not change is not
+  taken twice.
+- The new file also replaces the older one in FileFeed, so the earlier run then
+  shows the rows of the new file. To keep each one, give each file its own name,
+  for example with the date in it. The part before the extension must differ
+  too: `orders.csv` and `orders.json` have the same result file.
 - When the run of a file fails, the next pull takes the file again, up to three
-  runs in all.
+  runs in all. A corrected file under the same name has three runs of its own.
 - A file is taken when it has not changed for 30 seconds.
 - A file over 100 MB is not taken.
 - FileFeed does not move, rename or delete your files. It writes the result of a
