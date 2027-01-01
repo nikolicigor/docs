@@ -155,11 +155,11 @@ These shipped within `2026-05-25` and are backwards compatible:
   at that moment: start the upload again. The `uploadId` of a ticket is an
   opaque id: send it back unchanged. A ticket made with `overwrite: true`
   replaces the file as before.
-- **A move keeps a file that is uploaded to the source while it runs.**
-  `POST /documents/move` and `POST /documents/rename` copy the file and then
-  delete the version that was copied. A newer file under the same name stays,
-  and the answer lists its path in the new field `keptAtSource`. The field is
-  not there when everything has moved.
+- **A move keeps a file that is uploaded again while it runs.**
+  `POST /documents/move` and `POST /documents/rename` copy a file and then
+  delete the version they started with. A newer file under the same path stays,
+  and the answer lists that path in the new field `keptAtSource`. The field is
+  not there when there is no such file.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
