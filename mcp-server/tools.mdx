@@ -67,6 +67,18 @@ Tool group: `storage`
 | `documents_delete_folder` | write, deletes | Delete folder |
 | `documents_bulk_delete` | write, deletes | Delete several files or folders |
 
+`documents_create_upload_ticket`, `documents_write_text`, `documents_move` and
+`documents_rename` do not replace what is already at the destination. The call
+fails with the code `DESTINATION_EXISTS` and changes nothing. The answer tells
+the assistant to ask you before it calls the tool again with `overwrite: true`.
+The same holds when a file takes the name while an upload is on its way:
+`documents_write_text` and `documents_complete_upload` fail with that code and
+the file that is there stays.
+
+A file that is uploaded again under its old path while `documents_move` or
+`documents_rename` runs stays there too. The answer lists its path in
+`keptAtSource`.
+
 ## Share links and upload links
 
 Tool group: `storage`

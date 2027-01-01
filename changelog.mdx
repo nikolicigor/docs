@@ -139,6 +139,39 @@ These shipped within `2026-05-25` and are backwards compatible:
   for you, the routes return `404` with the code `SETUP_LINKS_NOT_ENABLED`. See
   [Let the client set up the login](/automated-flows/sftp#let-the-client-set-up-the-login).
 
+#### Behaviour change on every version
+
+- **Documents no longer replace a file without being told to.**
+  `POST /documents/upload-url`, `POST /documents/move` and
+  `POST /documents/rename` used to replace what was already at the
+  destination. Now an upload to a file name that is taken, a move or rename of
+  a file onto a file, and a move or rename of a folder onto a folder answer
+  `409` with `code: "DESTINATION_EXISTS"`, `kind` (`"file"` or `"folder"`) and
+  `path`. Nothing is changed by such a call. Send `overwrite: true` in the
+  body to replace the file, or to merge the two folders (files of the same
+  name are replaced). This applies to every `FileFeed-Version`, because the
+  old behaviour lost data without a word. If your integration relies on a
+  replace, add `overwrite: true`. The field is in the types of
+  `@filefeed/sdk` from 2.8.0; the MCP tools `documents_create_upload_ticket`,
+  `documents_write_text`, `documents_move` and `documents_rename` take it too.
+- **An upload cannot replace a file that takes its name after the ticket.**
+  An upload ticket made without `overwrite` is bound to the name being free
+  when the file is written, not only when the ticket is made. For a single
+  PUT, send the `headers` of the ticket exactly as returned: they hold
+  `If-None-Match: *`, storage refuses the PUT without it, and answers `412`
+  when the name is taken by then. For a multipart upload,
+  `POST /documents/upload-complete` answers `409` with
+  `code: "DESTINATION_EXISTS"`, keeps that file and discards the uploaded
+  parts. A `409` without a `code` means that another request changed the name
+  at that moment: start the upload again. The `uploadId` of a ticket is an
+  opaque id: send it back unchanged. A ticket made with `overwrite: true`
+  replaces the file as before.
+- **A move keeps a file that is uploaded again while it runs.**
+  `POST /documents/move` and `POST /documents/rename` copy a file and then
+  delete the version they started with. A newer file under the same path stays,
+  and the answer lists that path in the new field `keptAtSource`. The field is
+  not there when there is no such file.
+
 [Read the migration guide →](/migration/v1-to-v2)
 
 ---
