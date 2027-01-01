@@ -1,7 +1,7 @@
 {
   "$schema": "https://mintlify.com/docs.json",
   "theme": "mint",
-  "name": "FileFeed DOCS",
+  "name": "FileFeed Docs",
   "colors": {
     "primary": "#2563ea",
     "light": "#2563ea",

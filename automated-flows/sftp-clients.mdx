@@ -18,14 +18,8 @@ accept the host key of the server the first time.
 | Password or SSH private key | A password, or a key file such as `id_ed25519` | The password is the one set on the connection. The private key is the file that pairs with a public key stored on the connection. It stays on the computer of the sender. |
 
 <Note>
-The server speaks SFTP on port 22 only. It does not speak FTP or FTPS. Each
-login opens in its own private folder, shown as `/`.
-</Note>
-
-<Note>
-**Host name.** The previous host name, `sftp.sftpsync.io`, still reaches the
-same server with the same host key. A sender who already connects to it does
-not need to change anything.
+The server speaks SFTP on port 22. Each login opens in its own private
+folder, shown as `/`.
 </Note>
 
 ## The host key question

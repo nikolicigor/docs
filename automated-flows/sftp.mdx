@@ -6,17 +6,16 @@ description: "Complete guide to integrating with FileFeed through SFTP, webhooks
 <Note>
 The entity formerly called **Client** is now called **Connection** as of API
 version `2026-05-25`. Legacy `/clients` endpoints and `Client` types remain
-available — see the [migration guide](/migration/v1-to-v2). This page uses
+available. See the [migration guide](/migration/v1-to-v2). This page uses
 the new name throughout; if you're still on `2024-09-01`, mentally substitute
 "client" wherever you see "connection".
 </Note>
 
 ## SFTP Integration
 
-FileFeed provides a comprehensive SFTP-based integration platform that automates 
-file-based workflows by receiving, validating, transforming, and routing structured 
-data files. This section covers all aspects of SFTP integration including core 
-concepts, webhook listeners, REST API access, and implementation checklists.
+This page covers file feeds for files that arrive by SFTP: connections, schemas
+and pipelines, the webhook listener, how to fetch the processed data with the
+SDK or the REST API, and a checklist.
 
 ## Core Concepts
 
@@ -33,14 +32,14 @@ centralized platform where you can:
 - Create dedicated SFTP spaces for each connection (data source)
 - Define schemas that validate incoming data files
 - Build automated pipelines that transform files into standardized formats
-- Send processed data to destination systems via webhooks or API
+- Get a signed webhook when a file is processed, and fetch the processed data over the API
 - Monitor file processing and alert on errors
 
 <a id="2-clients" />
 ### 2. Connections
 
 In FileFeed, a **Connection** (formerly called *Client*) represents one
-data-source endpoint — typically an organization or business entity that
+data-source endpoint, typically an organization or business entity that
 sends files to FileFeed via SFTP. Each connection has:
 
 - **Dedicated SFTP space**: A secure
@@ -94,10 +93,7 @@ shows where each value goes in FileZilla, WinSCP, Cyberduck, the command line,
 Python and Node.
 
 <Note>
-**Host name.** The FileFeed-hosted server is `sftp.filefeed.io`, port 22. The
-previous name, `sftp.sftpsync.io`, reaches the same server with the same host
-key and stays in service for existing setups, so a client who already connects
-does not need to change anything.
+**Host name.** The FileFeed-hosted server is `sftp.filefeed.io`, port 22.
 </Note>
 
 <Note>
@@ -106,8 +102,9 @@ to `false`. A create call without it does not create a hosted login. Send
 `useHostedSFTP: true` with `awsPassword`, `awsPublicKey` or both to get a login
 on the FileFeed server. The connection form in the dashboard selects hosted
 SFTP by default. For a **self-hosted** connection (`useHostedSFTP: false`)
-FileFeed dials out to your own server. Supply `sftpHost`, `sftpPort`,
-`sftpRemotePath`, and credentials on create/update.
+FileFeed connects to your own server to deliver files, for example the result
+file of an [outbound pipeline](/automated-flows/outbound). Supply `sftpHost`,
+`sftpPort`, `sftpRemotePath`, and credentials on create/update.
 </Note>
 
 ### 3. Schemas
@@ -232,9 +229,9 @@ defined mappings and transformations.
 
 Each entry in `fieldMappings` is one of three kinds:
 
-- **Sourced** — `{ "source": "...", "target": "...", "transform": "..." }` copies a column from the input into the target field.
-- **Static value** — `{ "target": "...", "value": "..." }` writes a fixed constant into the target field on **every row**, regardless of the input. Omit `source` and provide `value` instead. Useful for stamping metadata that isn't in the file (a source system, region, batch tag). Transforms don't apply to a static value — the constant is written verbatim. Works in both inbound and outbound pipelines.
-- **Aggregated** — `{ "sources": ["...", "..."], "target": "...", "delimiter": " " }` joins **several** input columns into one target field, in order, joined by `delimiter` (default a single space), skipping empty values so the delimiter never dangles. Provide `sources` instead of `source`. A `transform`, if set, runs on the joined result.
+- **Sourced**: `{ "source": "...", "target": "...", "transform": "..." }` copies a column from the input into the target field.
+- **Static value**: `{ "target": "...", "value": "..." }` writes a fixed constant into the target field on **every row**, regardless of the input. Omit `source` and provide `value` instead. Useful for stamping metadata that isn't in the file (a source system, region, batch tag). Transforms don't apply to a static value: the constant is written verbatim. Works in both inbound and outbound pipelines.
+- **Aggregated**: `{ "sources": ["...", "..."], "target": "...", "delimiter": " " }` joins **several** input columns into one target field, in order, joined by `delimiter` (default a single space), skipping empty values so the delimiter never dangles. Provide `sources` instead of `source`. A `transform`, if set, runs on the joined result.
 
 ```json
 // A static value alongside sourced mappings
@@ -299,39 +296,85 @@ through webhooks. Follow these steps to implement a webhook listener:
 ### 1. Understanding Webhooks
 
 FileFeed webhooks send HTTP POST requests to your specified endpoint when 
-certain events occur:
+certain events occur. A webhook that is linked to a pipeline receives these
+events:
 
-- **GENERAL:** Sent for all file processing events, including 
-  successful processing and error situations
+| `event` | Sent when |
+|---|---|
+| `FILE_RECEIVED` | A file arrived in the folder of the pipeline and processing starts. |
+| `FILE_PROCESSED` | The run is complete and the processed data is ready to fetch. |
+| `FILE_REPROCESSED` | A file that you asked to process again is processed. |
+| `FILE_PROCESSING_FAILED` | The file could not be processed. |
+
+A webhook object in the API has the field `eventType` with the value `GENERAL`.
+That is the type of the webhook, not the `event` of a call.
 
 ### 2. Webhook Request Structure
 
-Below is an example of the JSON payload sent to your webhook endpoint.
+Below is an example of the JSON body sent to your webhook endpoint when a file
+is processed.
 
 ```json
 {
-  "event": "GENERAL",
-  "timestamp": "2025-05-19T21:30:00.000Z",
+  "event": "FILE_PROCESSED",
+  "timestamp": "2026-12-29T10:15:07.412Z",
+  "workspaceId": "6f1c0c5e-6f0e-4f43-9a55-0d0f6f6b1c11",
   "data": {
-    "fileId": "550e8400-e29b-41d4-a716-446655440000",
-    "filename": "example_data.csv",
-    "clientName": "acme_inc",
+    "clientName": "acme-yourco",
+    "filename": "employees.csv",
+    "processedFilename": "employees_processed.csv",
+    "pipelineRunId": "3d5b1c52-8a0e-4c57-b6d1-9f4e2a7c1b08",
+    "timestamp": "2026-12-29T10:15:07.398Z",
+    "recordCount": 1240,
     "status": "completed",
-    "processedFilename": "example_data_processed.csv",
-    "jsonFilename": "example_data.json",
-    "size": 24680,
-    "processedAt": "2025-05-19T21:29:55.000Z"
-  }
+    "pipelineName": "employee-import"
+  },
+  "text": "File \"employees.csv\" was uploaded by client \"acme-yourco\" via SFTP and processed by pipeline \"employee-import\"."
 }
 ```
+
+| Field | Meaning |
+|---|---|
+| `event` | The event, one of the four above. |
+| `timestamp` | When the call was made. |
+| `workspaceId` | The id of your workspace. |
+| `data.clientName` | The folder of the connection in storage. For a hosted SFTP connection it is the username of the login. |
+| `data.filename` | The name of the file that arrived. |
+| `data.processedFilename` | The name of the output file. |
+| `data.pipelineRunId` | The id of the pipeline run. Use it to fetch the data. |
+| `data.timestamp` | When the event happened. |
+| `data.recordCount` | The number of rows in the output. |
+| `data.status` | `completed` |
+| `data.pipelineName` | The name of the pipeline. |
+| `text` | One sentence that describes the event. |
+
+The body holds no rows. Fetch them with `data.pipelineRunId`, as shown in
+[Retrieve processed data](/automated-flows/sftp#retrieve-processed-data).
+
+The other events use the same envelope with a different `data`:
+
+- `FILE_RECEIVED`: `clientName`, `filename`, `timestamp` and `status` with the value `received`.
+- `FILE_REPROCESSED`: the same fields as `FILE_PROCESSED`.
+- `FILE_PROCESSING_FAILED`: `clientName`, `filename`, `error`, `pipelineRunId`, `timestamp`, `pipelineName` and `status` with the value `failed`. `error` holds the reason.
+
+Headers:
+
+| Header | Value |
+|---|---|
+| `X-FileFeed-Event` | The same value as `event` |
+| `X-FileFeed-Delivery-ID` | A new id for each call |
+| `X-FileFeed-Signature` | HMAC SHA-256 of the raw body, as hex, keyed with the webhook's secret |
+
+Each header is also sent with the prefix `X-SftpSync-`, the earlier name of the
+product.
 
 ### 3. Webhook Security
 
 All webhook requests include a signature to verify authenticity:
 
-- Requests contain an `x-sftpsync-signature` header
-- The signature is an HMAC-SHA256 hash of the request body using your webhook secret
-- The secret can be found in the webhook configuration section of your dashboard (Dashboard -> Webhooks -> Configuration -> View Configuration button -> Get secret)
+- Requests contain an `X-FileFeed-Signature` header. The same value is also sent as `X-SftpSync-Signature`
+- The signature is an HMAC-SHA256 hash of the request body using your webhook secret, as hex. Compute it over the bytes you received, before any JSON parsing
+- To read the secret in the dashboard, open **Webhooks**, open the row of the webhook and press **Reveal Secret**. Over the API it is `GET /webhooks/{id}/secret`
 
 ### 4. Example (Node.js)
 
@@ -343,47 +386,50 @@ const express = require('express');
 const crypto = require('crypto');
 const app = express();
 
-app.use(express.json());
-
 const WEBHOOK_SECRET = 'your_webhook_secret';
 
-function verifySignature(requestPayload, signature) {
+function verifySignature(rawBody, signature) {
   const hmac = crypto.createHmac('sha256', WEBHOOK_SECRET);
-  const digest = hmac.update(JSON.stringify(requestPayload)).digest('hex');
-  return crypto.timingSafeEqual(
-    Buffer.from(digest),
-    Buffer.from(signature)
+  const digest = hmac.update(rawBody).digest('hex');
+  return (
+    digest.length === signature.length &&
+    crypto.timingSafeEqual(Buffer.from(digest), Buffer.from(signature))
   );
 }
 
-app.post('/webhooks/sftpsync', (req, res) => {
-const signature = req.headers['x-sftpsync-signature'];
-  const requestBody = req.body;
+// express.raw keeps the body as the bytes that were signed
+app.post('/webhooks/filefeed', express.raw({ type: 'application/json' }), (req, res) => {
+  const signature = req.get('X-FileFeed-Signature');
 
-  if (!signature || !verifySignature(requestBody, signature)) {
+  if (!signature || !verifySignature(req.body, signature)) {
     return res.status(401).send('Invalid signature');
   }
 
+  const requestBody = JSON.parse(req.body.toString('utf8'));
   const event = requestBody.event;
 
+  // Answer first, then do the work
+  res.status(200).send('Webhook received');
+
   switch (event) {
-    case 'GENERAL': {
-      const { filename, status } = requestBody.data;
-      console.log(`File ${filename} event received with status: ${status}`);
-      
-      if (status === 'completed') {
-        console.log(`File ${filename} processed successfully`);
-      } else if (status === 'failed') {
-        const errorMessage = requestBody.data.errorMessage || 'Unknown error';
-        console.log(`File ${filename} processing failed: ${errorMessage}`);
-      }
+    case 'FILE_RECEIVED': {
+      console.log(`File ${requestBody.data.filename} received`);
+      break;
+    }
+    case 'FILE_PROCESSED':
+    case 'FILE_REPROCESSED': {
+      const { filename, pipelineRunId, recordCount } = requestBody.data;
+      console.log(`File ${filename} processed successfully: run ${pipelineRunId}, ${recordCount} rows`);
+      break;
+    }
+    case 'FILE_PROCESSING_FAILED': {
+      const { filename, error } = requestBody.data;
+      console.log(`File ${filename} processing failed: ${error}`);
       break;
     }
     default:
       console.log(`Unknown event type: ${event}`);
   }
-
-  res.status(200).send('Webhook received');
 });
 
 app.listen(3000, () => {
@@ -393,7 +439,7 @@ app.listen(3000, () => {
 
 ### 5. Best Practices
 
-- Respond quickly (within 5 seconds) to avoid webhook timeouts
+- Answer with a 2xx status within 10 seconds. A call that fails or times out is recorded in the delivery list (`GET /webhooks/deliveries`) and is not sent again, so answer at once and do the work after
 - Implement idempotency to handle potential duplicate webhook deliveries
 - Use a queue system for processing webhook data asynchronously
 - Store your webhook secret securely
@@ -470,7 +516,7 @@ and ready for production use.
 - [ ] Define Schema (fields, validation)
 - [ ] Create Webhook (Dashboard → Webhooks)
 - [ ] Create and activate Pipeline (link connection + schema; mappings/transforms)
-- [ ] [Register Webhook](/automated-flows/sftp-flow#4-example-node-js) ([store secret; verify HMAC signature](/automated-flows/sftp-flow#3-webhook-security)) 
+- [ ] [Register Webhook](/automated-flows/sftp#4-example-node-js) ([store secret; verify HMAC signature](/automated-flows/sftp#3-webhook-security)) 
 - [ ] Upload a sample file and confirm run "completed"
 - [ ] Retrieve processed data and persist (SDK or REST)
 - [ ] Acknowledge the pipeline run (OPTIONAL)

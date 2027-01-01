@@ -6,21 +6,24 @@ description: "Understand FileFeed fundamentals: Connections, Schemas, Pipelines,
 <Note>
 The entity formerly called **Client** was renamed to **Connection** in API
 version `2026-05-25`. Old names (`/clients`, `filefeed.clients`, `Client`
-type) still work for 12 months — see the [migration guide](/migration/v1-to-v2).
+type) still work for 12 months. See the [migration guide](/migration/v1-to-v2).
 </Note>
 
 ## Overview
 
-FileFeed streamlines file-based integrations through two primary paths:
+FileFeed has three ways to receive files:
 
-- **Embedded Importers**: In-app data import experiences (React SDK)
-- **Automated Flows**: Backend-driven automation via SFTP (inbound) or API (outbound), with webhooks and SDK
+- **[Hosted SFTP](/automated-flows/sftp-clients)**: each client gets a login and a private folder on the FileFeed SFTP server.
+- **[File feeds](/automated-flows/overview)**: a pipeline maps each file a client sends by SFTP or email to your schema. A signed webhook says the run is ready, and you fetch the rows over the API or the SDK. File feeds were called Automated Flows before.
+- **[React importer](/embedded-importers/overview)**: in-app data import inside your own React app (React SDK).
+
+The [REST API](/api-reference/introduction), the [SDK](/api-library/overview) and the [MCP server](/mcp-server/overview) work with hosted SFTP and file feeds: connections, files, schemas, pipelines and webhooks. The React importer runs in the browser and needs no account or API key.
 
 ## Compare at a glance
 
-| Aspect | Embedded Importers | Automated Flows |
+| Aspect | Embedded Importers | File feeds |
 |---|---|---|
-| Trigger | User-initiated in-app | SFTP upload, API push, or scheduled |
+| Trigger | User-initiated in-app | A file arrives by SFTP or email, or your backend pushes JSON over the API |
 | Typical user | Product/Operations teams | Backend/Integrations teams |
 | Data entry | UI mapping, preview, validate | File drop to SFTP or JSON push via API |
 | Validation | In-app field + custom rules | Schema validation during processing |
@@ -55,27 +58,27 @@ FileFeed streamlines file-based integrations through two primary paths:
   </Card>
 </CardGroup>
 
-## Automated Flows
+## File feeds
 
 ### Building Blocks
 
 <CardGroup cols={3}>
-  <Card title="Connections" icon="plug" href="/automated-flows/sftp-flow#2-connections">
+  <Card title="Connections" icon="plug" href="/automated-flows/sftp#2-connections">
     Dedicated SFTP space and credentials per data source. Previously called "Clients".
   </Card>
-  <Card title="Schemas" icon="database" href="/automated-flows/sftp-flow#3-schemas">
+  <Card title="Schemas" icon="database" href="/automated-flows/sftp#3-schemas">
     Define fields and validation to ensure consistent data.
   </Card>
-  <Card title="Pipelines" icon="shuffle" href="/automated-flows/sftp-flow#4-pipelines">
+  <Card title="Pipelines" icon="shuffle" href="/automated-flows/sftp#4-pipelines">
     Connect a Connection + Schema, add mappings and transforms. Supports inbound (SFTP) and outbound (API) directions.
   </Card>
   <Card title="Outbound Uploads" icon="arrow-up-from-bracket" href="/automated-flows/outbound">
     Push JSON data into pipelines via API instead of SFTP.
   </Card>
-  <Card title="Pipeline Runs" icon="activity" href="/automated-flows/sftp-flow#1-retrieving-files-by-pipeline-run-id">
+  <Card title="Pipeline Runs" icon="activity" href="/automated-flows/sftp#retrieve-processed-data">
     Per-file processing with status and data retrieval.
   </Card>
-  <Card title="Webhooks" icon="bell" href="/automated-flows/sftp-flow#1-understanding-webhooks">
+  <Card title="Webhooks" icon="bell" href="/automated-flows/sftp#1-understanding-webhooks">
     Event notifications with signed payloads.
   </Card>
 </CardGroup>
@@ -86,11 +89,14 @@ Use webhooks to trigger data syncs. Use the REST API/SDK to fetch full processed
 
 ## Choosing an Integration Path
 
-<Columns cols={2}>
-  <Card title="Embedded Importers" icon="react" href="/embedded-importers/overview">
-    Best for product teams who want a beautiful, guided import UX inside their app.
+<Columns cols={3}>
+  <Card title="Hosted SFTP" icon="key" href="/automated-flows/sftp-clients">
+    Best when a client needs an SFTP login and a folder to send you files.
   </Card>
-  <Card title="Automated Flows" icon="server" href="/automated-flows/overview">
-    Best for backend integrations, SFTP workflows, or scheduled data ingestion.
+  <Card title="File feeds" icon="server" href="/automated-flows/overview">
+    Best for backend integrations and for files that clients send again and again by SFTP or email.
+  </Card>
+  <Card title="Embedded Importers" icon="react" href="/embedded-importers/overview">
+    Best for product teams who want a guided import UX inside their app.
   </Card>
 </Columns>
