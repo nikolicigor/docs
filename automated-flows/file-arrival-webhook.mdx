@@ -179,9 +179,11 @@ def filefeed_hook():
 
 ## When a call fails
 
-A call fails when your endpoint does not answer with a 2xx status within 10
-seconds: another status, a redirect, a timeout or a refused connection.
-FileFeed then sends the call again, up to five more times:
+A call fails when your endpoint does not send a complete 2xx answer within 10
+seconds: another status, a redirect, a timeout or a refused connection. The
+whole answer counts, the body included. A 2xx status with a body that is not
+finished in time, or with a connection that drops in the middle of the body,
+is a failure. FileFeed then sends the call again, up to five more times:
 
 | After failed attempt | FileFeed waits |
 |---|---|
@@ -205,9 +207,10 @@ first time gets one call.
   the notification.
 
 <Warning>
-After the sixth failed attempt the call is given up and is not sent again. The
-event stays readable through the API for 90 days. If your receiver can be down
-for longer than 15 hours, read the missed events as shown below.
+After the sixth failed attempt the call is given up and is not sent again. It
+is also given up when 24 hours have passed since the first attempt was due.
+The event stays readable through the API for 90 days. If your receiver can be
+down for longer than 15 hours, read the missed events as shown below.
 </Warning>
 
 ## Find what you missed
