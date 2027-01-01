@@ -109,6 +109,92 @@ file of an [outbound pipeline](/automated-flows/outbound). Supply `sftpHost`,
 in the same request: the stored one is not used with a new address.
 </Note>
 
+#### Disable, expire or limit a hosted login
+
+You can close a hosted login without deleting it, give it a last day, or limit
+what it may do. In the dashboard, open the menu of the connection and choose
+**Login access**. Over the API, these are three fields of the connection:
+
+| Field | Values | What it does |
+|---|---|---|
+| `loginDisabled` | `true`, `false` | `true`: nobody can sign in, by password or by key. Files, keys and settings stay. |
+| `loginExpiresAt` | A date and time with a time zone, or `null` | The login is refused from that moment on. |
+| `loginAccess` | `FULL`, `READ_ONLY`, `UPLOAD_ONLY` | What the login may do with the files in its folder. |
+
+```bash
+# upload only, until the end of March (UTC)
+curl -X PATCH "https://api.sftpsync.io/connections/CONNECTION_ID" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "loginAccess": "UPLOAD_ONLY", "loginExpiresAt": "2027-03-31T23:59:59Z" }'
+```
+
+| | List | Download | Upload | Create a folder | Rename | Delete |
+|---|---|---|---|---|---|---|
+| `FULL` | yes | yes | yes | yes | yes | yes |
+| `READ_ONLY` | yes | yes | no | no | no | no |
+| `UPLOAD_ONLY` | yes | no | yes | yes | no | no |
+
+- A change counts from the next sign in. A session that is open goes on until
+  it ends.
+- An upload-only login can replace a file: an upload with the name of an
+  existing file overwrites it.
+- WinSCP and rclone upload under a temporary name that ends in `.filepart` or
+  `.partial`, and rename the file when it is complete. An upload-only login may
+  read, rename and delete files with these two endings, and no others.
+- These fields limit the SFTP login only. The dashboard, the API and your
+  pipelines work with the files as before.
+- Send only the fields that you want to change. If you send back a whole
+  connection that you read earlier, its old values come back too: a login that
+  was disabled in between is open again.
+
+#### Let the client set up the login
+
+With a setup link you never see or send a password. Your client opens the link,
+sees the details of the login, and adds an SSH public key or gets a password.
+
+In the dashboard, open the menu of the connection and choose **Setup link**.
+Pick what the client can do and how long the link works, create the link, and
+send it to the person who sets up the login. The address is shown once.
+
+Over the API:
+
+```bash
+# a login that nobody can use yet
+curl -X POST "https://api.sftpsync.io/connections" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "name": "Acme", "type": "SFTP", "useHostedSFTP": true, "setupLater": true }'
+
+# the link for the client
+curl -X POST "https://api.sftpsync.io/connections/CONNECTION_ID/login-setup-links" \
+  -H "X-API-Key: $API_KEY" \
+  -H "Content-Type: application/json" \
+  -d '{ "methods": ["KEY", "PASSWORD"] }'
+```
+
+The answer holds the address in `url`. It is only in this answer.
+
+- **A link works once**, for 7 days if you do not set `expiresAt`, and for 30
+  days at most. After the setup the page shows the login and a sign-in test
+  until the link expires. It never shows a password again.
+- **A key is added** to the keys that are on the login. **A password replaces**
+  the one that is there, and the old one stops working. The dashboard says so
+  before you create the link, and the API returns `credentials.hasPassword`.
+- **You get an email** when the link is used: when, and if it was a key or a
+  password.
+- **You can revoke a link** at any time. Then its page shows nothing.
+- The page shows the name of your workspace, the login, what it may do and until
+  when. It shows no files, no other keys and no IP list.
+- Who has the link can set up the login. Send it to that person only.
+- A link does not open a login that is disabled or expired.
+
+<Note>
+Setup links are turned on per workspace. Until yours has them, the API returns
+`404` with the code `SETUP_LINKS_NOT_ENABLED`. Contact
+[support@filefeed.io](mailto:support@filefeed.io) to turn them on.
+</Note>
+
 ### 3. Schemas
 
 A **Schema** defines the structure and 

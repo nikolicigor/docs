@@ -182,6 +182,13 @@
       "patch": { "tags": ["Connections"], "summary": "Update connection", "description": "Pass only the fields to change. A stored SFTP password or private key is not used with a new address: a new `sftpHost`, `sftpPort` or `sftpUsername` needs `sftpPassword` or `sftpPrivateKey` in the same request. Stored ones that the request does not replace are removed.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateConnectionParams" } } } }, "responses": { "200": { "description": "Connection", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Connection" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new address came without the password or private key. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
       "delete": { "tags": ["Connections"], "summary": "Delete connection", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" } } }
     },
+    "/connections/{id}/login-setup-links": {
+      "get": { "tags": ["Connections"], "summary": "List login setup links", "description": "The setup links of a FileFeed-hosted SFTP login, newest first, at most 50, and what the login has now. The address of a link is not in here.", "operationId": "listLoginSetupLinks", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Links", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/LoginSetupLinkList" } } } }, "400": { "description": "Not a FileFeed-hosted SFTP login (`code: HOSTED_SFTP_ONLY`), or a value that is not valid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "403": { "description": "A `client_admin` cannot use setup links", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "404": { "description": "Connection not found, or setup links are not turned on for the workspace (`code: SETUP_LINKS_NOT_ENABLED`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
+      "post": { "tags": ["Connections"], "summary": "Create login setup link", "description": "Makes a link where your client sets up a FileFeed-hosted SFTP login on their own: they add an SSH public key or get a password once. Send `url` to that person only. A password that the client creates replaces the one the login has: read `credentials.hasPassword`.", "operationId": "createLoginSetupLink", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": false, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateLoginSetupLinkParams" } } } }, "responses": { "201": { "description": "The link and its address", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatedLoginSetupLink" } } } }, "400": { "description": "Not a FileFeed-hosted SFTP login (`code: HOSTED_SFTP_ONLY`), or a value that is not valid", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "403": { "description": "A `client_admin` cannot use setup links", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "404": { "description": "Connection not found, or setup links are not turned on for the workspace (`code: SETUP_LINKS_NOT_ENABLED`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "502": { "description": "The login could not be read on the SFTP server, and no link was made. Try again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } }
+    },
+    "/connections/{id}/login-setup-links/{linkId}": {
+      "delete": { "tags": ["Connections"], "summary": "Revoke login setup link", "description": "The page of the link stops working at once. What the client set up before stays. Calling it again changes nothing.", "operationId": "revokeLoginSetupLink", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } }, { "name": "linkId", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Revoked" }, "403": { "description": "A `client_admin` cannot use setup links", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "404": { "description": "Link not found, or setup links are not turned on for the workspace (`code: SETUP_LINKS_NOT_ENABLED`)", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } }
+    },
     "/connections/{id}/test-connection": {
       "post": { "tags": ["Connections"], "summary": "Test SFTP connection", "description": "Verifies an SFTP connection with a live login. For an EMAIL connection this is a no-op that returns `success: false` with an explanatory message (still HTTP 200, not an error).", "operationId": "testConnection", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Connection result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/TestConnectionResponse" }, "example": { "success": true, "message": "Connected" } } } } } }
     },
@@ -623,6 +630,9 @@
           "awsUserName": { "type": "string", "description": "Server-generated SFTP username slug for a FileFeed-hosted connection. (Outbound uploads reference a connection by its human-readable `name`, not this slug.)" },
           "awsPublicKey": { "type": "string" },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
+          "loginDisabled": { "type": "boolean", "description": "FileFeed-hosted SFTP only. `true` = nobody can sign in with this login." },
+          "loginExpiresAt": { "type": "string", "format": "date-time", "nullable": true, "description": "FileFeed-hosted SFTP only. The login is refused from this moment on. `null` = it never expires." },
+          "loginAccess": { "type": "string", "enum": ["FULL", "READ_ONLY", "UPLOAD_ONLY"], "description": "FileFeed-hosted SFTP only. What the login may do with the files in its folder." },
           "sftpServerDataId": { "type": "string" },
           "sftpServer": { "$ref": "#/components/schemas/SftpServerData" },
           "emailInbox": { "$ref": "#/components/schemas/EmailInbox" },
@@ -671,7 +681,11 @@
           "awsUserName": { "type": "string" },
           "awsPublicKey": { "type": "string" },
           "awsPassword": { "type": "string" },
+          "setupLater": { "type": "boolean", "default": false, "description": "On create only, with `useHostedSFTP: true` and without `awsPassword` and `awsPublicKey`, otherwise 400. `true` = nobody can sign in with the login until it gets a key or a password, for example through a login setup link." },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
+          "loginDisabled": { "type": "boolean", "default": false, "description": "FileFeed-hosted SFTP only, otherwise 400. `true` = nobody can sign in with this login, by password or by key. Files, keys and settings stay. Counts from the next sign in: a session that is open goes on until it ends." },
+          "loginExpiresAt": { "type": "string", "format": "date-time", "nullable": true, "description": "FileFeed-hosted SFTP only, otherwise 400. The login is refused from this moment on. ISO 8601 with a time zone, for example `2027-03-01T22:59:59Z`. `null` = it never expires. A moment in the past closes the login at once." },
+          "loginAccess": { "type": "string", "enum": ["FULL", "READ_ONLY", "UPLOAD_ONLY"], "default": "FULL", "description": "FileFeed-hosted SFTP only, otherwise 400. `READ_ONLY` = list and download. `UPLOAD_ONLY` = list, upload and create folders; an upload with the name of an existing file replaces it." },
           "sftpServerDataId": { "type": "string" },
           "sftpHost": { "type": "string", "description": "Self-hosted SFTP (useHostedSFTP=false): the customer SFTP host FileFeed dials out to." },
           "sftpPort": { "type": "integer", "description": "Self-hosted SFTP port." },
@@ -682,6 +696,44 @@
           "emailInboundAddress": { "type": "string", "format": "email", "maxLength": 320, "description": "EMAIL only, create-only and immutable. Custom inbound address {workspace-slug}.{connection-slug}@in.filefeed.io. Omit to have one generated (feed-XXXX@in.filefeed.io)." }
         },
         "required": ["name"]
+      },
+      "CreateLoginSetupLinkParams": {
+        "type": "object",
+        "properties": {
+          "methods": { "type": "array", "items": { "type": "string", "enum": ["KEY", "PASSWORD"] }, "description": "What the client may choose from. `KEY` = add a public key next to the ones on the login. `PASSWORD` = get a new password once; it replaces the one the login has. Omitted = both." },
+          "expiresAt": { "type": "string", "format": "date-time", "description": "When the link stops working. In the future and at most 30 days ahead. Omitted = 7 days." }
+        }
+      },
+      "LoginSetupLink": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "connectionId": { "type": "string" },
+          "status": { "type": "string", "enum": ["active", "used", "expired", "revoked"], "description": "`used` = the client set up the login. Until it expires the page still shows the login and the sign-in test." },
+          "methods": { "type": "array", "items": { "type": "string", "enum": ["KEY", "PASSWORD"] } },
+          "expiresAt": { "type": "string", "format": "date-time" },
+          "usedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "usedMethod": { "type": "string", "enum": ["KEY", "PASSWORD"], "nullable": true, "description": "What the client chose." },
+          "revokedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        }
+      },
+      "LoginSetupLinkList": {
+        "type": "object",
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/LoginSetupLink" } },
+          "credentials": { "type": "object", "nullable": true, "description": "What the login can be signed in to with now. `null` = it could not be read.", "properties": { "hasPassword": { "type": "boolean" }, "keyCount": { "type": "integer" } } },
+          "loginClosedReason": { "type": "string", "nullable": true, "description": "Why nobody can sign in with this login now (disabled or expired). A link does not change that." }
+        }
+      },
+      "CreatedLoginSetupLink": {
+        "type": "object",
+        "properties": {
+          "url": { "type": "string", "format": "uri", "description": "The address to send to the client. Only in this answer." },
+          "link": { "$ref": "#/components/schemas/LoginSetupLink" },
+          "credentials": { "type": "object", "nullable": true, "description": "What the login can be signed in to with now. `null` = it could not be read.", "properties": { "hasPassword": { "type": "boolean" }, "keyCount": { "type": "integer" } } },
+          "loginClosedReason": { "type": "string", "nullable": true, "description": "Why nobody can sign in with this login now (disabled or expired). A link does not change that." }
+        }
       },
       "UpdateConnectionParams": {
         "allOf": [ { "$ref": "#/components/schemas/CreateConnectionParams" } ]

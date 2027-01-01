@@ -1,11 +1,11 @@
 ---
 title: "Available Tools"
-description: "The 82 tools of the hosted FileFeed MCP server, by group"
+description: "The 85 tools of the hosted FileFeed MCP server, by group"
 ---
 
 ## Tool Reference
 
-The hosted MCP server at `https://api.sftpsync.io/mcp` has **82 tools** in 14 groups: 37 read, 45 write, and 13 of the write tools delete something. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
+The hosted MCP server at `https://api.sftpsync.io/mcp` has **85 tools** in 14 groups: 38 read, 47 write, and 14 of the write tools delete something. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
 
 The **Kind** column says what a tool does to the workspace:
 
@@ -42,6 +42,9 @@ Tool group: `connections`
 | `connections_update` | write | Update connection |
 | `connections_remove` | write, deletes | Delete connection |
 | `connections_test` | read | Test connection |
+| `connections_create_setup_link` | write | Create login setup link |
+| `connections_list_setup_links` | read | List login setup links |
+| `connections_revoke_setup_link` | write, deletes | Revoke login setup link |
 
 ## Files and folders
 

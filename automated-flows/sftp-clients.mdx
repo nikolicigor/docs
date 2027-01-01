@@ -22,6 +22,24 @@ The server speaks SFTP on port 22. Each login opens in its own private
 folder, shown as `/`.
 </Note>
 
+## If you got a setup link
+
+The owner of the login can send you a link that starts with
+`https://` and has `/setup/` in it. On that page you see the host, the port and
+your username, and you choose how you sign in:
+
+- **Add my SSH public key.** Paste one line, the content of your `.pub` file.
+  The private key stays on your computer.
+- **Create a password.** The page shows it once. Copy it into your SFTP program
+  before you close the page.
+
+Then sign in with your SFTP program and press **Test** on the page. It says that
+the sign-in worked, or why it was refused. A sign-in takes some seconds to show
+up there.
+
+The link works once. For another key or a new password, ask the owner of the
+login for a new link.
+
 ## The host key question
 
 Every program asks whether to trust the host key of the server on the first
@@ -414,6 +432,7 @@ store, never in the code.
 |---|---|---|
 | The connection hangs, then times out | A firewall on your network blocks outgoing port 22. | Ask your IT team to allow outgoing connections to `sftp.filefeed.io` on port 22. |
 | "Permission denied" or "Authentication failed" | A wrong username or password. Or the key is not on the login. Or the login has an IP allow list that does not hold your address. | Check the username letter by letter. Ask the owner of the login whether your public key and your IP address are on it. |
+| You can sign in, but an upload, a download or a delete says "Permission denied" | The login is read only or upload only. | Ask the owner of the login. See [Disable, expire or limit a hosted login](/automated-flows/sftp#disable-expire-or-limit-a-hosted-login). |
 | "Connection refused" on port 21, or a message about TLS | The program is set to FTP or FTPS. | Set the protocol to SFTP and the port to 22. |
 | A warning that the host key has changed | You may not be talking to the server you think. | Stop. Do not accept the new key. Ask the owner of the login or [support@filefeed.io](mailto:support@filefeed.io). |
 | rclone sends every file again on each run | The server keeps the upload time as the modification time, so rclone sees every file as changed. | Add `--update` or `--size-only` to the command. See [Files that are sent again](#files-that-are-sent-again). |
