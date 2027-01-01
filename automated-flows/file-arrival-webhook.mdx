@@ -99,7 +99,7 @@ A `POST` with a JSON body:
 
 | Field | Meaning |
 |---|---|
-| `data.id` | The id of the event. It stays the same if the event is ever sent twice. Use it to skip a repeat. |
+| `data.id` | The id of the event. It stays the same when the call is sent again. Use it to skip a repeat. |
 | `data.connectionName` | The name of the connection in FileFeed, not the SFTP username. |
 | `data.path` | The path inside the folder of the connection. |
 | `data.size` | Bytes. |
@@ -207,10 +207,41 @@ assistant uses `webhooks_test`.
 - Files that were in the folder before you added the notification are not reported.
 - A file that is moved or renamed inside FileFeed is reported as a new arrival under its new path.
 
+## When a call fails
+
+A call succeeds when your endpoint answers with a 2xx status in time. Only the
+status counts: FileFeed does not use the body and does not wait for it. A call
+fails on another status, a redirect, a refused connection or a timeout. An
+endpoint that sends its status within 10 seconds of the request is always in
+time, and every call ends after 30 seconds. FileFeed sends a failed call again,
+up to five more times:
+
+| After failed attempt | FileFeed waits |
+|---|---|
+| 1 | 1 minute |
+| 2 | 5 minutes |
+| 3 | 30 minutes |
+| 4 | 2 hours |
+| 5 | 12 hours |
+
+That is six attempts over about 15 hours. Each wait can be about a minute
+longer. The first 2xx answer ends it, and an endpoint that answers 2xx the
+first time gets one call.
+
+- Every attempt has the same body apart from `timestamp`, so `data.id` is the
+  same. `X-FileFeed-Delivery-ID` is new on every attempt.
+- Your receiver can get the same event twice, for example when it did the work
+  but answered too late. Store `data.id` and skip an event you have seen.
+- Answer at once and do the work after. A slow answer counts as a failure and
+  brings a repeat.
+- A retry that is waiting is dropped when you deactivate the webhook or remove
+  the notification.
+
 <Warning>
-A failed call is not sent again. It is stored as a failed delivery, and the
-event stays readable through the API for 90 days. If your receiver can be down,
-read the missed events as shown below.
+After the sixth failed attempt the call is given up and is not sent again. It
+is also given up when 24 hours have passed since the first attempt was due.
+The event stays readable through the API for 90 days. If your receiver can be
+down for longer than 15 hours, read the missed events as shown below.
 </Warning>
 
 ## Find what you missed
@@ -228,7 +259,7 @@ other parameters until it is `null`. Each row has the fields of `data` above,
 so a job that runs once an hour and skips the ids it has seen covers any outage
 of your receiver.
 
-Failed calls of a webhook:
+Failed calls of a webhook, one row for each attempt:
 
 ```bash
 curl -s "https://api.sftpsync.io/webhooks/deliveries?eventType=FILE_UPLOADED&success=false" \
