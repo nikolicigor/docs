@@ -301,6 +301,11 @@ For endpoint details and payload schemas, see the API Reference.
     });
     ```
 
+    A file that is uploaded again under its old path while `move` or `rename`
+    runs stays there. The result then has `keptAtSource`, a list of paths: a
+    copy is at the destination, and the newest file is at the source. The field
+    is not there when there is no such file.
+
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
     as returned:
@@ -332,12 +337,14 @@ For endpoint details and payload schemas, see the API Reference.
     discarded. To replace the file, ask for a new ticket with
     `overwrite: true`. A `409` without a `code` means that another request
     changed the name at that moment: the parts are discarded too, start the
-    upload again.
+    upload again. You may call `completeUpload` again for such a ticket: when
+    the upload is already complete it resolves like the first time and starts
+    no second pipeline run.
 
     <Note>
-    `overwrite` is in the parameter types from **`@filefeed/sdk` 2.8.0**. With
-    an older SDK the API answers the same `409`, and TypeScript does not know
-    the field.
+    `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
+    2.8.0**. With an older SDK the API answers the same, and TypeScript does
+    not know the fields.
     </Note>
   </Accordion>
 
