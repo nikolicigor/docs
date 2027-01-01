@@ -64,6 +64,11 @@ Tool group: `storage`
 | `documents_delete_folder` | write, deletes | Delete folder |
 | `documents_bulk_delete` | write, deletes | Delete several files or folders |
 
+`documents_create_upload_ticket`, `documents_write_text`, `documents_move` and
+`documents_rename` do not replace what is already at the destination. The call
+fails with the code `DESTINATION_EXISTS` and changes nothing. The answer tells
+the assistant to ask you before it calls the tool again with `overwrite: true`.
+
 ## Share links and upload links
 
 Tool group: `storage`

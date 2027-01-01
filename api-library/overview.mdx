@@ -285,6 +285,27 @@ For endpoint details and payload schemas, see the API Reference.
     const page = await filefeed.documents.browse({ connectionId: 'conn_1' });
     console.log(page.folders, page.files);
     ```
+
+    `createUploadTicket`, `move` and `rename` do not replace what is already at
+    the destination. The API answers `409` with `code: "DESTINATION_EXISTS"`,
+    `kind` (`"file"` or `"folder"`) and `path`. Pass `overwrite: true` to
+    replace the file, or to merge two folders (files of the same name are
+    replaced).
+
+    ```ts
+    await filefeed.documents.move({
+      connectionId: 'conn_1',
+      from: 'inbox/report.csv',
+      to: 'archive/report.csv',
+      overwrite: true,
+    });
+    ```
+
+    <Note>
+    `overwrite` is in the parameter types from **`@filefeed/sdk` 2.8.0**. With
+    an older SDK the API answers the same `409`, and TypeScript does not know
+    the field.
+    </Note>
   </Accordion>
 
   <Accordion icon="file-magnifying-glass" title="files">
