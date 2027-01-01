@@ -1,6 +1,6 @@
 ---
 title: "Email Flow"
-description: "Receive files by email — a dedicated inbound address per connection, with sender, format, and subject controls"
+description: "Receive files by email at a dedicated inbound address per connection, with sender, format, and subject controls"
 ---
 
 <Note>
@@ -14,7 +14,7 @@ version `2026-05-25`. This page uses the new name throughout. See the
 An **Email connection** is a [Connection](/automated-flows/sftp#2-connections)
 whose `type` is `EMAIL`. Instead of uploading over SFTP, senders **email a file**
 to a dedicated inbound address. FileFeed receives the message, validates it, and
-runs the first attachment through the connection's pipeline — the same
+runs the first attachment through the connection's pipeline. This is the same
 Schema → Mappings → Transforms → Webhook flow as every other channel.
 
 It's the lowest-friction way to onboard a sender: there are no credentials to
@@ -99,13 +99,13 @@ response returns the same config under `emailInbox` with **short** names
 
 ## The inbound address
 
-Each email connection has a globally unique **inbound address** — the routing
+Each email connection has a globally unique **inbound address**, the routing
 key mail is delivered to. You can let FileFeed mint one, or supply your own:
 
 - **Server-generated (recommended):** omit `emailInboundAddress` and FileFeed
   returns one shaped like `feed-7t9w@in.filefeed.io`.
 - **Custom:** pass `emailInboundAddress` shaped as
-  `{workspace-slug}.{connection-name-slug}@in.filefeed.io` — e.g.
+  `{workspace-slug}.{connection-name-slug}@in.filefeed.io`, for example
   `acme.orders-import@in.filefeed.io` for the workspace `acme`.
 
 Two rules apply to a custom address:
@@ -116,13 +116,13 @@ Two rules apply to a custom address:
 | The address is already in use by another connection | `409 Conflict` |
 
 <Tip>
-The inbound address is **immutable** — it's set at create time and can't be
+The inbound address is **immutable**: it's set at create time and can't be
 changed on update. Pick a stable connection name, or use the generated address.
 </Tip>
 
 ## Configure who can send, and what
 
-These controls are your security boundary — there is no separate credential, so
+These controls are your security boundary. There is no separate credential, so
 the allow-list is what keeps an inbox private.
 
 ### Allowed senders
@@ -130,9 +130,9 @@ the allow-list is what keeps an inbox private.
 `emailAllowedSenders` restricts which `From` addresses are accepted. Each entry
 is either a full address or a root-domain pattern:
 
-- `alice@acme.com` — matches that exact address
-- `@acme.com` — matches any `*@acme.com` (but **not** subdomains like
-  `x.acme.com` — list those explicitly)
+- `alice@acme.com` matches that exact address
+- `@acme.com` matches any `*@acme.com` (but **not** subdomains like
+  `x.acme.com`; list those explicitly)
 
 An **empty or omitted** list accepts **any** sender. Max 50 entries.
 
@@ -152,7 +152,7 @@ downstream transform support for it.
 
 `emailSubjectFilter` is an optional, case-insensitive **substring** the subject
 must contain for the message to be processed (e.g. `orders` matches
-`Weekly Orders Export`). Omit it to accept any subject — including an **empty
+`Weekly Orders Export`). Omit it to accept any subject, including an **empty
 subject**, which is common for automated senders that just drop a file.
 
 ## How inbound ingestion works
@@ -168,8 +168,8 @@ When a message arrives, FileFeed:
    attachments are ignored.)
 4. **Emits a signed webhook** on completion, exactly like the SFTP and outbound
    flows. See [Webhook Listener](/automated-flows/sftp#webhook-listener) and
-   [Retrieve processed data](/automated-flows/sftp#retrieve-processed-data) —
-   the mechanics are identical once a file is in the pipeline.
+   [Retrieve processed data](/automated-flows/sftp#retrieve-processed-data).
+   The mechanics are identical once a file is in the pipeline.
 
 ## Why was my email rejected?
 
@@ -191,7 +191,7 @@ attribute it to).
 ## Browse received files
 
 Attachments received by an email connection are retained and browsable the same
-way as SFTP drives — in the dashboard's **Documents** view for that connection.
+way as SFTP drives, in the dashboard's **Documents** view for that connection.
 
 ## Checklist
 

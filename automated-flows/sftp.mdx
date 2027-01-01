@@ -6,17 +6,16 @@ description: "Complete guide to integrating with FileFeed through SFTP, webhooks
 <Note>
 The entity formerly called **Client** is now called **Connection** as of API
 version `2026-05-25`. Legacy `/clients` endpoints and `Client` types remain
-available — see the [migration guide](/migration/v1-to-v2). This page uses
+available. See the [migration guide](/migration/v1-to-v2). This page uses
 the new name throughout; if you're still on `2024-09-01`, mentally substitute
 "client" wherever you see "connection".
 </Note>
 
 ## SFTP Integration
 
-FileFeed provides a comprehensive SFTP-based integration platform that automates 
-file-based workflows by receiving, validating, transforming, and routing structured 
-data files. This section covers all aspects of SFTP integration including core 
-concepts, webhook listeners, REST API access, and implementation checklists.
+This page covers file feeds for files that arrive by SFTP: connections, schemas
+and pipelines, the webhook listener, how to fetch the processed data with the
+SDK or the REST API, and a checklist.
 
 ## Core Concepts
 
@@ -33,14 +32,14 @@ centralized platform where you can:
 - Create dedicated SFTP spaces for each connection (data source)
 - Define schemas that validate incoming data files
 - Build automated pipelines that transform files into standardized formats
-- Send processed data to destination systems via webhooks or API
+- Get a signed webhook when a file is processed, and fetch the processed data over the API
 - Monitor file processing and alert on errors
 
 <a id="2-clients" />
 ### 2. Connections
 
 In FileFeed, a **Connection** (formerly called *Client*) represents one
-data-source endpoint — typically an organization or business entity that
+data-source endpoint, typically an organization or business entity that
 sends files to FileFeed via SFTP. Each connection has:
 
 - **Dedicated SFTP space**: A secure
@@ -106,8 +105,9 @@ to `false`. A create call without it does not create a hosted login. Send
 `useHostedSFTP: true` with `awsPassword`, `awsPublicKey` or both to get a login
 on the FileFeed server. The connection form in the dashboard selects hosted
 SFTP by default. For a **self-hosted** connection (`useHostedSFTP: false`)
-FileFeed dials out to your own server. Supply `sftpHost`, `sftpPort`,
-`sftpRemotePath`, and credentials on create/update.
+FileFeed connects to your own server to deliver files, for example the result
+file of an [outbound pipeline](/automated-flows/outbound). Supply `sftpHost`,
+`sftpPort`, `sftpRemotePath`, and credentials on create/update.
 </Note>
 
 ### 3. Schemas
@@ -232,9 +232,9 @@ defined mappings and transformations.
 
 Each entry in `fieldMappings` is one of three kinds:
 
-- **Sourced** — `{ "source": "...", "target": "...", "transform": "..." }` copies a column from the input into the target field.
-- **Static value** — `{ "target": "...", "value": "..." }` writes a fixed constant into the target field on **every row**, regardless of the input. Omit `source` and provide `value` instead. Useful for stamping metadata that isn't in the file (a source system, region, batch tag). Transforms don't apply to a static value — the constant is written verbatim. Works in both inbound and outbound pipelines.
-- **Aggregated** — `{ "sources": ["...", "..."], "target": "...", "delimiter": " " }` joins **several** input columns into one target field, in order, joined by `delimiter` (default a single space), skipping empty values so the delimiter never dangles. Provide `sources` instead of `source`. A `transform`, if set, runs on the joined result.
+- **Sourced**: `{ "source": "...", "target": "...", "transform": "..." }` copies a column from the input into the target field.
+- **Static value**: `{ "target": "...", "value": "..." }` writes a fixed constant into the target field on **every row**, regardless of the input. Omit `source` and provide `value` instead. Useful for stamping metadata that isn't in the file (a source system, region, batch tag). Transforms don't apply to a static value: the constant is written verbatim. Works in both inbound and outbound pipelines.
+- **Aggregated**: `{ "sources": ["...", "..."], "target": "...", "delimiter": " " }` joins **several** input columns into one target field, in order, joined by `delimiter` (default a single space), skipping empty values so the delimiter never dangles. Provide `sources` instead of `source`. A `transform`, if set, runs on the joined result.
 
 ```json
 // A static value alongside sourced mappings
