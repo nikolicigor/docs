@@ -61,6 +61,15 @@ The "Connection" rename.
 - Connection responses no longer return stored credentials
   (`sftpPassword` / `sftpPrivateKey` / `sftpPassphrase` / `awsPassword`).
   They are write-only: set via create/update, never read back.
+- **A new address needs the secret again.** `PATCH /connections/:id` with a new
+  `sftpHost`, `sftpPort` or `sftpUsername` used to keep the stored SFTP password
+  or key and use it with the new address. Now the request must hold
+  `sftpPassword` or `sftpPrivateKey` too, and stored ones that it does not
+  replace are removed. In the same way, `PATCH /webhooks/:id` with a new `url`
+  must hold `headers` when the webhook has extra headers (`{}` removes them).
+  Without it the answer is `400` with `code: "SECRET_REQUIRED"` and `fields`,
+  and nothing is changed. Sending the stored address again is not a change.
+  This holds on every `FileFeed-Version`.
 
 ### Sunset
 - API version `2024-09-01` is scheduled for sunset on **2027-05-25**.

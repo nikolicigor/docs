@@ -179,7 +179,7 @@
     },
     "/connections/{id}": {
       "get": { "tags": ["Connections"], "summary": "Get connection", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Connection", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Connection" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Connections"], "summary": "Update connection", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateConnectionParams" } } } }, "responses": { "200": { "description": "Connection", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Connection" } } } } } },
+      "patch": { "tags": ["Connections"], "summary": "Update connection", "description": "Pass only the fields to change. A stored SFTP password or private key is not used with a new address: a new `sftpHost`, `sftpPort` or `sftpUsername` needs `sftpPassword` or `sftpPrivateKey` in the same request. Stored ones that the request does not replace are removed.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateConnectionParams" } } } }, "responses": { "200": { "description": "Connection", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Connection" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new address came without the password or private key. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
       "delete": { "tags": ["Connections"], "summary": "Delete connection", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" } } }
     },
     "/connections/{id}/login-setup-links": {
@@ -199,7 +199,7 @@
     },
     "/clients/{id}": {
       "get": { "tags": ["Clients (deprecated)"], "summary": "Get client", "deprecated": true, "description": "**Deprecated** — use `GET /connections/{id}` instead.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Client", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Client" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Clients (deprecated)"], "summary": "Update client", "deprecated": true, "description": "**Deprecated** — use `PATCH /connections/{id}` instead.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateClientParams" } } } }, "responses": { "200": { "description": "Client", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Client" } } } } } },
+      "patch": { "tags": ["Clients (deprecated)"], "summary": "Update client", "deprecated": true, "description": "**Deprecated** — use `PATCH /connections/{id}` instead. Its rule for a new address holds here too.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateClientParams" } } } }, "responses": { "200": { "description": "Client", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Client" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new address came without the password or private key. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
       "delete": { "tags": ["Clients (deprecated)"], "summary": "Delete client", "deprecated": true, "description": "**Deprecated** — use `DELETE /connections/{id}` instead.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" } } }
     },
     "/clients/{id}/test-connection": {
@@ -247,8 +247,48 @@
     },
     "/webhooks/{id}": {
       "get": { "tags": ["Webhooks"], "summary": "Get webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Webhooks"], "summary": "Update webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookParams" } } } }, "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } } } },
+      "patch": { "tags": ["Webhooks"], "summary": "Update webhook", "description": "Pass only the fields to change. `headers` replaces the whole stored set. The stored headers are not sent to a new URL: when the webhook has extra headers, a new `url` needs `headers` in the same request. Send `{}` to remove them.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookParams" } } } }, "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new `url` came without the headers. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
       "delete": { "tags": ["Webhooks"], "summary": "Delete webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" } } }
+    },
+    "/webhooks/{id}/test": {
+      "post": {
+        "tags": [
+          "Webhooks"
+        ],
+        "summary": "Send a test event",
+        "description": "Sends one sample event (`event: \"TEST\"`) to the URL of the webhook, signed and with its headers like a real one, and returns what the endpoint answered. A call that fails is a 200 with `success: false`. A webhook that is switched off can be tested. The call is listed under deliveries with the event type `TEST`. At most 10 a minute. A webhook that belongs to a Zap is refused with a 400, because the event would start the Zap.",
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What the endpoint answered",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WebhookTestResult"
+                }
+              }
+            }
+          },
+          "400": {
+            "$ref": "#/components/responses/BadRequest"
+          },
+          "404": {
+            "$ref": "#/components/responses/NotFound"
+          },
+          "429": {
+            "description": "More than 10 tests in a minute"
+          }
+        }
+      }
     },
     "/webhooks/deliveries": {
       "get": {
@@ -877,6 +917,46 @@
           "timestamp": { "type": "string", "format": "date-time" }
         },
         "required": ["id", "webhookId", "eventType", "success", "statusCode", "timestamp"]
+      },
+      "WebhookTestResult": {
+        "type": "object",
+        "properties": {
+          "success": {
+            "type": "boolean",
+            "description": "True when the endpoint gave a full answer with a 2xx status within 10 seconds."
+          },
+          "statusCode": {
+            "type": "integer",
+            "nullable": true,
+            "description": "HTTP status of the answer. Null when there was none: the address is not allowed, the connection was refused, or 10 seconds passed."
+          },
+          "errorMessage": {
+            "type": "string",
+            "nullable": true,
+            "description": "Why the test failed. Null when it worked."
+          },
+          "responseBody": {
+            "type": "string",
+            "nullable": true,
+            "description": "The start of the body the endpoint answered with, at most 1000 characters."
+          },
+          "durationMs": {
+            "type": "integer",
+            "description": "How long the call took, in milliseconds."
+          },
+          "deliveryId": {
+            "type": "string",
+            "description": "The `X-FileFeed-Delivery-ID` header of the request, and the id of this call in `GET /webhooks/deliveries`."
+          }
+        },
+        "required": [
+          "success",
+          "statusCode",
+          "errorMessage",
+          "responseBody",
+          "durationMs",
+          "deliveryId"
+        ]
       },
       "PaginatedWebhookDeliveries": {
         "type": "object",

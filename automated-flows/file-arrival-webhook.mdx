@@ -37,8 +37,8 @@ curl -s -X POST https://api.sftpsync.io/webhooks \
   -d '{"name":"File arrivals","url":"https://example.com/hooks/filefeed"}'
 ```
 
-Subscribe it to one connection, or leave `connectionId` out for every hosted
-SFTP connection of the workspace, those made later included.
+Subscribe it to one connection, or leave `connectionId` out for every
+connection of the workspace, those made later included.
 
 ```bash
 curl -s -X POST https://api.sftpsync.io/storage-events/subscriptions \
@@ -60,6 +60,18 @@ It shows the signing secret once; store it.
 
   </Tab>
 </Tabs>
+
+## Files that come by email
+
+The event also covers an [email connection](/automated-flows/email). A
+subscription can name one, and a subscription for every connection includes
+them.
+
+- An attachment that the connection stores outside a pipeline is reported like
+  an upload. Its `data.path` is `inbox/<date>/<file name>`.
+- An attachment that goes to a pipeline produces the pipeline's own events and
+  no `FILE_UPLOADED`. It is still in the list of `GET /storage-events`.
+- A message with several attachments gives one event per stored attachment.
 
 ## The request
 
@@ -167,6 +179,24 @@ def filefeed_hook():
 ```
 
 </CodeGroup>
+
+## Test your receiver
+
+Send one sample event and read what your receiver answered:
+
+```bash
+curl -s -X POST "https://api.sftpsync.io/webhooks/<webhook id>/test" \
+  -H "X-API-Key: $API_KEY"
+```
+
+The sample has `"event": "TEST"` and the same headers and signature as a real
+call, so your signature check runs too. `data` holds `test: true` and the id and
+name of the webhook, and no file. The answer has `success`, `statusCode`,
+`errorMessage`, `durationMs` and the first 1000 characters of the body your
+receiver sent. A test waits 10 seconds at most, and you can send 10 a minute.
+
+In the dashboard it is the button **Send test** in the row of the webhook. An
+assistant uses `webhooks_test`.
 
 ## Timing and limits
 
