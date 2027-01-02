@@ -4,8 +4,9 @@ description: "Rename Client to Connection across the API and SDK"
 ---
 
 API version `2026-05-25` renames the **Client** entity to **Connection**.
-That's the entire change — the wire format, request bodies, response shapes,
-and IDs are all identical to `2024-09-01`. The legacy `/clients` endpoints
+The request bodies and the IDs are the same as in `2024-09-01`, and so are the
+responses, with one difference: `ipWhitelist` of a connection is an array of
+strings, where `2024-09-01` sends the JSON text of that array. The legacy `/clients` endpoints
 and the SDK's `filefeed.clients.*` namespace continue to work for **12
 months**, until `2024-09-01` is sunset on **2027-05-25**.
 
@@ -28,9 +29,9 @@ the sunset date. This guide is here when you're ready to switch.
 | `filefeed.clients.testConnection(id)`  | `filefeed.connections.test(id)`            |
 | `Client`, `CreateClientParams` types   | `Connection`, `CreateConnectionParams`     |
 
-The fields inside `Connection` are byte-for-byte identical to v1's `Client` —
-you don't need to touch request bodies, only the URL path and the resource
-name.
+The fields inside `Connection` are the ones of v1's `Client`. You don't need to
+touch request bodies, only the URL path and the resource name. If your code calls
+`JSON.parse` on `ipWhitelist`, remove that call when you send the new version.
 
 ## Backward-compat guarantee
 

@@ -124,6 +124,13 @@ These shipped within `2026-05-25` and are backwards compatible:
 - **Zapier pipeline-run subscriptions.**
   `POST`/`DELETE /webhooks/zapier/pipeline-run-events/{subscribe,unsubscribe}`
   register a workspace-level `PIPELINE_RUN_EVENT` webhook for Zapier.
+- **Webhook subscriptions.** `POST /webhooks/subscriptions` makes a webhook and
+  says what it is called for in one request: `FILE_UPLOADED`, the new event
+  `PIPELINE_RUN_FINISHED`, or both. The answer holds the signing secret, and
+  `DELETE /webhooks/:id` ends it. `PIPELINE_RUN_FINISHED` comes once, when a run
+  ends as `completed`, `delivered` or `failed`, with the names of the pipeline and
+  the connection. The Zapier routes above stay as they are. See
+  [Webhook subscriptions](/automated-flows/webhook-subscriptions).
 - **Schemas** are defined by a JSON Schema `definition` object (the SDK's
   legacy `fields` array is ignored by the API). Schema responses always include
   `isActive`. Webhook signing secrets are returned on create and by
@@ -208,24 +215,10 @@ These shipped within `2026-05-25` and are backwards compatible:
   `POST /documents/move` and `POST /documents/rename` copy a file and then
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
-  not there when there is no such file.
-- **Each pipeline run keeps its own rows.** `GET /files/pipeline-runs/:id`, the
-  link of `/files/pipeline-runs/:id/processed` and `GET /pipeline-runs/delta`
-  used to read the newest processed file with the name of the run, so a feed
-  that sends `employees.csv` every day gave each of its runs the same rows. Now
-  a run gives its own. Runs from before this change still read the file with
-  their name. When `GET /files/pipeline-runs/:id` or `GET /files/json` cannot
-  give the rows, the `400` has a new field `code`: `PROCESSED_FILE_NOT_FOUND`
-  when there is no processed file, `PROCESSED_FILE_READ_FAILED` when the read
-  failed on our side and you can try again.
-- **An older run no longer gets a newer file.** The link of
-  `/files/pipeline-runs/:id/original`, `POST /files/pipeline-runs/:id/reprocess`
-  and `POST /files/search` used to take the newest file with the name of the
-  run. Now they take only the file that the run read. When it was deleted or
-  replaced, the first two answer `404` with the `code`
-  `ORIGINAL_FILE_NOT_FOUND` or `ORIGINAL_FILE_REPLACED`, and the search lists
-  the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. Runs
-  from before this change are compared by the size of the file.
+  not there when there is no such file. For a connection that uses your own SFTP
+  server, the `502` of a move that failed on your server has the field too when
+  there is such a file. A file that is uploaded during the move stays at its old
+  path there as well, unless the move fails there.
 - **A file with a temporary upload name is not an arrival.** `GET /storage-events`,
   the `FILE_UPLOADED` webhook and forwarding leave out files whose name ends in
   `.partial` or `.filepart`, in upper or lower case. rclone and WinSCP use these
@@ -245,6 +238,44 @@ These shipped within `2026-05-25` and are backwards compatible:
   `POST /documents/move` and `POST /documents/rename` answered `500` and the
   rename of a pipeline `502`, and a folder could be copied in part. Now nothing
   is copied, and the message says which path is too long.
+- **A feature that is off says so.** A route of a feature that is off for your
+  workspace (storage links, storage events, forwarding) still answers `404`
+  with the same `message`. The body now has `code: "FEATURE_OFF"` too, so you
+  can tell it from a wrong address.
+- **Runs of a deleted pipeline.** `GET /pipeline-runs` and
+  `GET /pipeline-runs/:id` now answer `isPipelineDeleted: true` and
+  `pipelineName: "DELETED PIPELINE"` for them, as documented. Before, they
+  answered `false` and no name. `pipelineId` and `pipelineDirection` are `null`.
+- **Only `acknowledged` can be set.** `PATCH /pipeline-runs/:id/status` took any
+  status, and a run that was set to `processing` or `failed` could not be
+  acknowledged again. Any other status is now a `400`.
+- **The Zapier unsubscribe route removes only Zapier subscriptions.** Before,
+  `DELETE /webhooks/zapier/pipeline-run-events/unsubscribe` removed any webhook
+  of the workspace. The id of another webhook is now a `404`.
+- **Each pipeline run keeps its own rows.** `GET /files/pipeline-runs/:id`, the
+  link of `/files/pipeline-runs/:id/processed` and `GET /pipeline-runs/delta`
+  used to read the newest processed file with the name of the run, so a feed
+  that sends `employees.csv` every day gave each of its runs the same rows. Now
+  a run gives its own. Runs from before this change still read the file with
+  their name. When `GET /files/pipeline-runs/:id` or `GET /files/json` cannot
+  give the rows, the `400` has a new field `code`: `PROCESSED_FILE_NOT_FOUND`
+  when there is no processed file, `PROCESSED_FILE_READ_FAILED` when the read
+  failed on our side and you can try again.
+- **An older run no longer gets a newer file.** The link of
+  `/files/pipeline-runs/:id/original`, `POST /files/pipeline-runs/:id/reprocess`
+  and `POST /files/search` used to take the newest file with the name of the
+  run. Now they take only the file that the run read. When it was deleted or
+  replaced, the first two answer `404` with the `code`
+  `ORIGINAL_FILE_NOT_FOUND` or `ORIGINAL_FILE_REPLACED`, and the search lists
+  the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. Runs
+  from before this change are compared by the size of the file.
+
+#### Fixed in `2026-05-25`
+
+- **`ipWhitelist` is an array.** The connection routes sent the JSON text of the
+  list (`"[\"203.0.113.7\"]"`) and not the array of strings that this reference
+  describes. Code that parses the text has to stop. On `2024-09-01` it is still
+  the text. Send the `FileFeed-Version` header to be sure which one you get.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
