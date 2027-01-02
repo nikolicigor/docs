@@ -164,6 +164,11 @@ These shipped within `2026-05-25` and are backwards compatible:
 
 #### Behaviour change on every version
 
+- **Two updates of one forwarding rule at the same time.**
+  `PATCH /storage-forwarding/rules/{id}` answers `409` when another request
+  changed the rule while it was handled, and nothing of it is saved. Read the
+  rule and send the change again. Before, both answered `200`, and the two
+  could join, for example the old host with the new password.
 - **Documents no longer replace a file without being told to.**
   `POST /documents/upload-url`, `POST /documents/move` and
   `POST /documents/rename` used to replace what was already at the
@@ -189,11 +194,27 @@ These shipped within `2026-05-25` and are backwards compatible:
   at that moment: start the upload again. The `uploadId` of a ticket is an
   opaque id: send it back unchanged. A ticket made with `overwrite: true`
   replaces the file as before.
+- **`POST /documents/upload-complete` sent again starts one pipeline run.**
+  The call may be repeated. When the uploaded file is still at its name, it
+  answers like the first time, and the file gets one pipeline run however much
+  later the call comes again. When the upload was finished or discarded before
+  and its file is not at the name, the answer is a `409` without a `code`:
+  start the upload again. Before, a repeated call could start a second run, or
+  answer `500`. On a connection with your own SFTP server, each repeat also
+  copies the file to that server again. If the file there has changed by then,
+  a ticket made with `overwrite: true` replaces it, and a ticket made without
+  it gets a `502`.
 - **A move keeps a file that is uploaded again while it runs.**
   `POST /documents/move` and `POST /documents/rename` copy a file and then
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
   not there when there is no such file.
+- **A file with a temporary upload name is not an arrival.** `GET /storage-events`,
+  the `FILE_UPLOADED` webhook and forwarding leave out files whose name ends in
+  `.partial` or `.filepart`, in upper or lower case. rclone and WinSCP use these
+  names until a file is complete. The complete file is reported under its own
+  name. A file of your own with such a name is left out too: give it another
+  name.
 - **A folder with a folder of its own name does not move into the folder it
   lies in.** `POST /documents/move` from `a/b` to `a` with `overwrite: true`
   could lose a file when `a/b` holds a folder `b` too, because `a/b/b/f.csv`
