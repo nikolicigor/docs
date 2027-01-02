@@ -168,9 +168,9 @@ These shipped within `2026-05-25` and are backwards compatible:
   The call may be repeated. When the uploaded file is still at its name, it
   answers like the first time, and the file gets one pipeline run however much
   later the call comes again. When the upload was finished or discarded before
-  and its file is not at the name, the answer is a `409` without a `code`: the
-  call changed nothing, start the upload again. Before, this could start a
-  second run, or answer `500`.
+  and its file is not at the name, the answer is a `409` without a `code`:
+  start the upload again. Before, a repeated call could start a second run, or
+  answer `500`.
 - **A move keeps a file that is uploaded again while it runs.**
   `POST /documents/move` and `POST /documents/rename` copy a file and then
   delete the version they started with. A newer file under the same path stays,
