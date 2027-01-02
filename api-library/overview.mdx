@@ -8,7 +8,7 @@ description: "TypeScript SDK for programmatic access to FileFeed"
 The `@filefeed/sdk` package provides a type-safe client for the FileFeed API.
 
 - Authentication via API key
-- Resources: Connections (formerly Clients), Pipelines, Schemas, Pipeline Runs, Webhooks, Outbound Uploads, Documents, Files, Notifications
+- Resources: Connections (formerly Clients), Pipelines, Schemas, Pipeline Runs, Webhooks, Outbound Uploads, Documents, Files, Notifications, Automations, Automation Runs, Destinations
 - Pagination helpers and typed responses
 
 ## Quick links
@@ -382,7 +382,64 @@ For endpoint details and payload schemas, see the API Reference.
     });
     ```
   </Accordion>
+
+  <Accordion icon="bolt" title="automations">
+    What happens to a file after it arrives. See [Automations](/automations/overview).
+
+    | Method | Signature | Description |
+    |---|---|---|
+    | list | `list()` | List automations. |
+    | retrieve | `retrieve(id)` | Get an automation. |
+    | create | `create(params)` | Create an automation. It is paused unless `state` is `'active'`. |
+    | createFeed | `createFeed(params)` | Create a pipeline and the automation that runs it. |
+    | update | `update(id, params)` | Change what you send. `trigger`, `steps` and `onFailure` are replaced whole. |
+    | pause | `pause(id)` | Stop it. The runs that wait are skipped. |
+    | resume | `resume(id, { catchUp? })` | Turn it on. |
+    | run | `run(id, { path?, folder?, connectionId? })` | Run it now on a file, or on each file of a folder. |
+    | remove | `remove(id)` | Delete it and its runs. |
+    | listTemplates | `listTemplates()` | List the templates. |
+    | listKinds | `listKinds()` | List the triggers, steps and variables. |
+    | isEnabled | `isEnabled()` | Say if automations are on for the workspace. |
+
+    ```ts
+    const automation = await filefeed.automations.create({
+      name: 'Tell me about every new file',
+      state: 'active',
+      trigger: { type: 'file_arrived' },
+      steps: [{ type: 'send_email', to: ['admins'] }],
+    });
+    ```
+  </Accordion>
+
+  <Accordion icon="list-check" title="automationRuns">
+    One run is one file.
+
+    | Method | Signature | Description |
+    |---|---|---|
+    | list | `list({ automationId?, status?, batchId?, groupBy?, from?, to?, limit?, cursor? })` | List runs, newest first. |
+    | retrieve | `retrieve(id)` | Get a run with every attempt of every step. |
+    | retry | `retry(id)` | Make a new run of the same file. |
+  </Accordion>
+
+  <Accordion icon="bucket" title="destinations">
+    Stored logins to an S3 bucket or an SFTP server, for the step
+    `copy_to_destination`. Secrets are never returned.
+
+    | Method | Signature | Description |
+    |---|---|---|
+    | list | `list()` | List destinations. |
+    | retrieve | `retrieve(id)` | Get a destination. |
+    | create | `create(params)` | Create a destination. |
+    | update | `update(id, params)` | Update a destination. |
+    | remove | `remove(id)` | Delete a destination that no automation names. |
+    | test | `test(id)` | Write a small file there and remove it. |
+  </Accordion>
 </AccordionGroup>
+
+<Note>
+The `automations`, `automationRuns` and `destinations` resources require
+**`@filefeed/sdk` 2.9.0** or later.
+</Note>
 
 <Note>
 The `documents`, `files`, and `notifications` resources and the Zapier webhook

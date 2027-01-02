@@ -1,0 +1,126 @@
+---
+title: "Tell me about every new file"
+description: "A template: each file that arrives sends a mail or calls your webhook"
+---
+
+Each file that arrives in FileFeed sends a mail, calls a webhook, or both. The
+message goes out about a minute after the upload ends.
+
+## With a mail
+
+In the dashboard, open **Automations**, choose **New automation**, pick **Tell
+me about every new file** and choose **Save and turn on**. With the API:
+
+<CodeGroup>
+
+```bash curl
+curl -s -X POST https://api.sftpsync.io/automations \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "name": "Tell me about every new file",
+    "templateKey": "notify_new_files",
+    "state": "active",
+    "trigger": { "type": "file_arrived" },
+    "steps": [
+      {
+        "type": "send_email",
+        "to": ["admins"],
+        "subject": "New file from {connection}: {filename}"
+      }
+    ]
+  }'
+```
+
+```ts TypeScript
+import FileFeed from '@filefeed/sdk';
+
+const filefeed = new FileFeed({ apiKey: process.env.FILEFEED_API_KEY! });
+
+await filefeed.automations.create({
+  name: 'Tell me about every new file',
+  templateKey: 'notify_new_files',
+  state: 'active',
+  trigger: { type: 'file_arrived' },
+  steps: [
+    {
+      type: 'send_email',
+      to: ['admins'],
+      subject: 'New file from {connection}: {filename}',
+    },
+  ],
+});
+```
+
+</CodeGroup>
+
+<Note>The SDK methods on this page need `@filefeed/sdk` 2.9.0 or later.</Note>
+
+- `to` takes up to 10 entries: email addresses, and `admins` for the admins of the workspace.
+- Each person gets a mail of their own and does not see the other addresses.
+- Without `subject` and `text` the mail has the standard words: the file, its connection, its size and the time. Both take [variables](/automations/overview#variables).
+- One automation can send mail for 200 files a day (UTC). After that a run fails with `mail_limit`. Use a webhook for a busy connection.
+
+## With a webhook
+
+Use `send_webhook` as the step. The webhook must be in the workspace:
+
+```json
+"steps": [{ "type": "send_webhook", "webhookId": "<webhook id>" }]
+```
+
+It sends the event `FILE_UPLOADED`. The body is the one of the
+[File arrival webhook](/automated-flows/file-arrival-webhook#the-request), with
+one more field in `data`:
+
+```json
+{
+  "event": "FILE_UPLOADED",
+  "timestamp": "2027-01-02T10:15:22.412Z",
+  "workspaceId": "6f1c0c5e-6f0e-4f43-9a55-0d0f6f6b1c11",
+  "data": {
+    "id": "0b8f3c3e-2a65-4f0e-9d0e-5a4b7f1f9a10",
+    "connectionId": "c2a4d2d0-7f1b-4d1c-8f0e-2f6a1b0c9d33",
+    "connectionName": "Acme",
+    "path": "reports/2027-01.csv",
+    "filename": "2027-01.csv",
+    "size": 48213,
+    "etag": "9b2cf535f27731c974343645a3985328",
+    "lastModified": "2027-01-02T10:14:01.000Z",
+    "detectedAt": "2027-01-02T10:15:07.201Z",
+    "automation": {
+      "id": "3b1f0a52-8a52-4a7e-9a35-6d2c1f1f0a11",
+      "runId": "a7d0c1de-51c5-4a0b-8b0e-1f0f5a9d7c22"
+    }
+  },
+  "text": "File reports/2027-01.csv was uploaded to Acme"
+}
+```
+
+Your endpoint has 10 seconds to answer with a 2xx status. When it does not, the
+call is [tried again](/automations/overview#when-a-step-fails). Each attempt has
+its own `X-FileFeed-Delivery-ID`. `event` and `data.automation.runId` stay the
+same. Use the two together to drop a repeat.
+
+Check the signature as in
+[Check the signature](/automated-flows/file-arrival-webhook#check-the-signature).
+
+## Only some files
+
+Add a filter to `trigger`. This one takes only Excel files in one folder of one
+connection:
+
+```json
+{
+  "type": "file_arrived",
+  "connectionId": "<connection id>",
+  "folder": "reports",
+  "patterns": ["*.xlsx", "*.xls"]
+}
+```
+
+<Warning>
+**An automation can start itself.** When your receiver uploads a file to the
+same connection, that file starts the automation too. Upload to another folder
+and set `folder` in the filter. Or set `connectionId` in the filter and upload
+to another connection. Without `connectionId` the automation takes that one too.
+</Warning>

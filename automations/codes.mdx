@@ -1,0 +1,171 @@
+---
+title: "Automation codes"
+description: "Every code of a failed run, a skipped run and a refused request of automations and destinations"
+---
+
+Use the codes in your code. The sentence next to a code can change, the code
+does not. A new code can be added, so handle one that you do not know.
+
+## Codes of a run
+
+`errorCode` of a run and of an attempt of a step, and `code` of the event
+[`AUTOMATION_RUN_FAILED`](/automations/overview#the-event-automation_run_failed).
+**Tried again** says if FileFeed tries the step again by itself, as in
+[When a step fails](/automations/overview#when-a-step-fails).
+
+| Code | Meaning | Tried again |
+|---|---|---|
+| `source_error` | The file could not be read from FileFeed storage | Yes |
+| `source_not_eligible` | The storage of the connection cannot be used by an automation | No |
+| `webhook_missing` | The webhook of the step does not exist any more | No |
+| `webhook_off` | The webhook of the step is switched off | Yes |
+| `webhook_blocked` | The address of the webhook does not resolve to a public address | Yes |
+| `webhook_http_error` | The endpoint of the webhook answered with an error | Yes |
+| `webhook_timeout` | The endpoint of the webhook did not answer in time | Yes |
+| `webhook_unreachable` | Could not connect to the endpoint of the webhook | Yes |
+| `webhook_error` | The webhook could not be sent | Yes |
+| `mail_no_recipient` | The mail has nobody to go to: the workspace has no active admin | No |
+| `mail_error` | The mail service did not take the mail | Yes |
+| `mail_limit` | The automation has sent the most mails it may send in one day (UTC) | No |
+| `no_output` | The step needs the output of "Map to a schema", and the run has none | No |
+| `source_missing` | The file is no longer in FileFeed storage | No |
+| `source_changed` | The file was overwritten before the step could copy it | No |
+| `too_large` | The file is larger than the size limit of a copy | No |
+| `destination_missing` | The destination of the step does not exist any more | No |
+| `destination_is_filefeed` | The destination is FileFeed's own SFTP server. A copy there would start automations again | No |
+| `destination_auth_failed` | The destination rejected the credentials | Yes |
+| `destination_access_denied` | The credentials are not allowed to write to the destination | Yes |
+| `destination_not_found` | The destination bucket does not exist or is in another region | Yes |
+| `destination_unreachable` | Could not connect to the destination | Yes |
+| `destination_blocked` | The destination host does not resolve to a public address | No |
+| `destination_timeout` | The destination did not respond in time | Yes |
+| `destination_error` | The destination reported an error | Yes |
+| `size_mismatch` | The number of bytes written does not match the size of the file | Yes |
+| `secret_unavailable` | The stored credentials of the destination could not be read | Yes |
+| `invalid_path` | The folder or the name cannot be used once its variables are filled in | No |
+| `step_timeout` | The step did not finish in time | Yes |
+| `step_not_available` | This kind of step cannot run yet | No |
+| `definition_missing` | The version of the automation that the run was made with cannot be read | No |
+| `mapping_failed` | The pipeline could not process the file. The pipeline run has the reason | No |
+| `mapping_timeout` | The pipeline did not finish the file in time | No |
+| `mapping_interrupted` | The pipeline was interrupted twice while it processed the file | No |
+| `pipeline_missing` | The connection of the file has no active pipeline that the step can run | No |
+| `pipeline_folder` | The file is not in the folder of the pipeline | No |
+| `internal_error` | The step failed inside FileFeed | Yes |
+| `interrupted` | The run was interrupted before it finished | Yes |
+| `too_many_files` | The schedule found more files than it can take at one time, and left some out. Narrow the filter, or take only what changed since the last run | No |
+| `expired` | The run could not be worked on within 24 hours | No |
+
+`output` of the failed attempt has the HTTP status of the answer
+(`httpStatus`), when there was one.
+
+## Why a run was skipped
+
+`skipReason` of a run with the status `skipped`:
+
+| Reason | Meaning |
+|---|---|
+| `file_gone` | The file was gone before the run started |
+| `file_changed` | The file had changed before the run started. A new version starts a run of its own |
+| `file_too_new` | The file had been written again before the run started, and is newer than the automation takes |
+| `automation_paused` | The automation was paused while the run was waiting |
+
+## Codes of a refused request
+
+Most refusals of automations and destinations have a `code` next to the message.
+When one part of the body is wrong, `path` names it, such as `steps[1].folder`.
+
+```json
+{
+  "statusCode": 409,
+  "message": "An automation of this workspace already has this name.",
+  "error": "Conflict",
+  "code": "NAME_TAKEN"
+}
+```
+
+These have no `code`:
+
+- A `400` for a body of the wrong shape: a missing `name`, a field of the wrong type, a field that does not exist. `message` is then a list of sentences. A fault inside `trigger`, `steps` or `onFailure` does have a code.
+- A `400` of `POST /automations/feeds` when the mapping does not fit the schema. `message` is one sentence, and `errors` lists each fault.
+- A `400` of `GET /automation-runs` for a wrong parameter.
+- A `409` of `POST /automations/feeds` when the connection has a pipeline of this name, or an active one for this schema.
+- A `404` of `POST /automations/feeds` when the schema or a webhook of `webhookIds` does not exist.
+- A `502` of `POST /automations/feeds` when the folder could not be made. Nothing was saved. Try again.
+- A `403` and every other `404`.
+
+### The definition
+
+| Code | Status | Meaning |
+|---|---|---|
+| `INVALID_DEFINITION` | 400 | The body does not have the right shape. `errors` lists every fault. |
+| `UNKNOWN_TRIGGER` | 400 | There is no trigger with this `type`. |
+| `UNKNOWN_STEP` | 400 | There is no step with this `type`. |
+| `UNKNOWN_TEMPLATE` | 400 | There is no template with this `templateKey`. |
+| `TOO_MANY_STEPS` | 400 | More than 10 steps, or more than 5 in `onFailure`. |
+| `FAILURE_STEP_NOT_ALLOWED` | 400 | `onFailure` takes `send_webhook` and `send_email` only. |
+| `UNKNOWN_VARIABLE` | 400 | The text has a variable that does not exist. `variable` names it. |
+| `VARIABLE_NEEDS_MAP_STEP` | 400 | `{row_count}` needs `map_to_schema` in the same automation. |
+| `OUTPUT_NEEDS_MAP_STEP` | 400 | `"file": "output"` needs `map_to_schema` in the same automation. |
+| `NAME_TAKEN` | 409 | Another automation of the workspace has this name. |
+| `TOO_MANY_AUTOMATIONS` | 409 | The workspace has 50 automations. |
+| `STEP_NOT_AVAILABLE` | 409 | It has a trigger or a step that cannot run yet, so it cannot be turned on. `types` lists them. |
+| `CONNECTION_NOT_FOUND` | 400 | The workspace has no connection with this id. |
+| `WEBHOOK_NOT_FOUND` | 400 | The workspace has no webhook with this id. |
+| `DESTINATION_NOT_FOUND` | 400 | The workspace has no destination with this id. |
+| `PIPELINE_NOT_FOUND` | 400 | There is no pipeline with this id or name that the step can run. |
+
+### Feeds and `map_to_schema`
+
+| Code | Status | Meaning |
+|---|---|---|
+| `MAP_STEP_NOT_FIRST` | 400 | `map_to_schema` is not the first step, or it is there twice. |
+| `MAP_STEP_ON_SCHEDULE` | 400 | `map_to_schema` does not work with a schedule. |
+| `MAP_STEP_FOLDER` | 400 | The `folder` of the filter is not the folder of the pipeline. |
+| `MAP_STEP_CONNECTION` | 400 | The connection of the trigger is not the connection of the pipeline. |
+| `TRIGGER_REQUIRED` | 400 | A change of the pipeline, or adding or removing the step, needs `trigger` in the same body. |
+| `PIPELINE_NAME_NOT_A_FOLDER` | 400 | The name of the pipeline must be one folder name, with no slash. |
+| `PIPELINE_NOT_STARTED_BY_AUTOMATION` | 400 | The pipeline was not made as a feed, so its folder starts it. Make a new one with `POST /automations/feeds`. |
+| `PIPELINE_IN_ACTIVE_AUTOMATION` | 409 | Another active automation runs this pipeline. `automationId` says which. |
+| `WEBHOOK_LINKED_TO_PIPELINE` | 400 | The pipeline calls this webhook already, so the step would send the event twice. |
+| `CONNECTION_NOT_HOSTED` | 400 | A feed needs an SFTP connection that FileFeed hosts. |
+| `FEED_AUTOMATION_EXISTS` | 409 | An automation takes this pipeline name on every connection. Leave `automation` out to join it. `automationId` says which. |
+| `PIPELINE_LIMIT` | 400 | The plan has no room for one more pipeline. |
+| `PIPELINE_FIXED_BY_AUTOMATION` | 400 | The connection and the direction of the pipeline of a feed cannot be changed. |
+| `PIPELINE_NAMED_BY_AUTOMATION` | 409 | An automation names the pipeline, so it cannot be renamed or deleted. `automationId` says which. |
+
+### Run now and run again
+
+| Code | Status | Meaning |
+|---|---|---|
+| `FILE_OR_FOLDER_REQUIRED` | 400 | Send `path` or `folder`, one of the two. |
+| `CONNECTION_REQUIRED` | 400 | The trigger takes every connection, so send the `connectionId` of the file. |
+| `FILE_NOT_FOUND` | 400 | The connection has no file with this path. |
+| `FILE_NOT_TAKEN` | 400 | The filter leaves the file out. `reason` says which part of it. |
+| `FILE_IN_PIPELINE_FOLDER` | 400 | The file is in the folder of a pipeline, and the pipeline takes it. |
+| `NO_FILES` | 400 | The folder has no file that the filter takes. |
+| `TOO_MANY_FILES` | 400 | The folder has more files than one start takes. Pick a folder inside it. |
+| `RUN_NOT_FINISHED` | 409 | The run is queued or running. Wait until it has ended. |
+| `RUN_NOT_REPEATABLE` | 409 | The run has no file: it only says that a schedule found too many. |
+| `STORAGE_NOT_USABLE` | 409 | The files of this connection cannot be used by an automation. Write to support@filefeed.io. |
+| `STORAGE_UNAVAILABLE` | 503 | The storage did not answer. No run was made. Try again. |
+
+### Destinations
+
+| Code | Status | Meaning |
+|---|---|---|
+| `INVALID_DESTINATION` | 400 | A setting of `s3` or `sftp` is wrong, two settings do not go together, or a change of `type` came without the whole new block. `path` says which part. |
+| `SECRET_REQUIRED` | 400 | A new place needs its secret again. `fields` lists what to send. |
+| `S3_ENDPOINT_NOT_ALLOWED` | 400 | The address in `s3.endpoint` cannot be found, or it is not public. |
+| `SFTP_HOST_NOT_ALLOWED` | 400 | The host cannot be found, or it is not public. |
+| `SFTP_HOST_IS_FILEFEED` | 400 | The host is the SFTP server of FileFeed. |
+| `SFTP_HOST_NOT_CHECKED` | 503 | The host could not be looked up. Nothing was saved. Try again. |
+| `TOO_MANY_DESTINATIONS` | 409 | The workspace has 50 destinations. |
+| `DESTINATION_IN_USE` | 409 | Automations name this destination. `automations` lists them. |
+| `DESTINATIONS_NOT_CONFIGURED` | 503 | Destinations are not switched on. Write to support@filefeed.io. |
+
+### Every save
+
+| Code | Status | Meaning |
+|---|---|---|
+| `WORKSPACE_BUSY` | 503 | Another save of the workspace ran at the same moment. Nothing was changed. Try again. |

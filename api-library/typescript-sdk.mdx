@@ -46,6 +46,20 @@ For endpoint details and payload schemas, see the API Reference.
 
     See [Outbound Flow](/automated-flows/outbound) for the full guide.
   </Accordion>
+
+  <Accordion icon="bolt" title="automations">
+    - `list()` · `retrieve(id)` · `create(params)` · `createFeed(params)` · `update(id, params)` · `pause(id)` · `resume(id, params?)` · `run(id, params)` · `remove(id)` · `listTemplates()` · `listKinds()` · `isEnabled()`
+
+    See [Automations](/automations/overview). Needs `@filefeed/sdk` 2.9.0 or later.
+  </Accordion>
+
+  <Accordion icon="list-check" title="automationRuns">
+    - `list(params)` · `retrieve(id)` · `retry(id)`
+  </Accordion>
+
+  <Accordion icon="bucket" title="destinations">
+    - `list()` · `retrieve(id)` · `create(params)` · `update(id, params)` · `remove(id)` · `test(id)`
+  </Accordion>
 </AccordionGroup>
 
 ## Example: Paginate Data

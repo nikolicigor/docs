@@ -1,0 +1,177 @@
+---
+title: "Receive a feed"
+description: "A template: each file that arrives in a folder is mapped to your schema, and then the steps you add run"
+---
+
+A feed is a [pipeline](/core-concepts#building-blocks) and the automation that
+runs it. Your client uploads a file to the folder of the feed. The pipeline
+maps it to your schema. Then the steps that you add run: a webhook, a mail, a
+copy of the result.
+
+Use it when you want rows in the shape of your schema and not only the file.
+
+## Before you start
+
+- An SFTP connection that FileFeed hosts.
+- A schema.
+- Files in CSV, JSON or XML. Another type, such as Excel, fails with `mapping_failed`. Set `patterns` to leave it out.
+
+## Make it in the dashboard
+
+1. Open **Automations**, choose **New automation** and pick **Receive a feed**.
+2. Pick the connection and give the feed a name. The name is also the folder that your client uploads to.
+3. Pick the schema and map the columns of the file to its fields.
+4. Add steps if you need them, then choose **Save and turn on**.
+
+## Make it with the API
+
+`POST /automations/feeds` makes the pipeline and the automation in one call,
+both or none.
+
+<CodeGroup>
+
+```bash curl
+curl -s -X POST https://api.sftpsync.io/automations/feeds \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "connectionId": "<connection id>",
+    "pipelineName": "payroll",
+    "schemaId": "<schema id>",
+    "mappings": {
+      "fieldMappings": [
+        { "source": "Employee ID", "target": "employee_id" },
+        { "source": "Gross", "target": "gross_pay" }
+      ]
+    },
+    "automation": {
+      "state": "active",
+      "patterns": ["*.csv"],
+      "steps": [{ "type": "send_webhook", "webhookId": "<webhook id>" }]
+    }
+  }'
+```
+
+```ts TypeScript
+import FileFeed from '@filefeed/sdk';
+
+const filefeed = new FileFeed({ apiKey: process.env.FILEFEED_API_KEY! });
+
+const feed = await filefeed.automations.createFeed({
+  connectionId: '<connection id>',
+  pipelineName: 'payroll',
+  schemaId: '<schema id>',
+  mappings: {
+    fieldMappings: [
+      { source: 'Employee ID', target: 'employee_id' },
+      { source: 'Gross', target: 'gross_pay' },
+    ],
+  },
+  automation: {
+    state: 'active',
+    patterns: ['*.csv'],
+    steps: [{ type: 'send_webhook', webhookId: '<webhook id>' }],
+  },
+});
+
+console.log(feed.message);
+```
+
+</CodeGroup>
+
+<Note>`automations.createFeed` needs `@filefeed/sdk` 2.9.0 or later.</Note>
+
+- `pipelineName` is one folder name, with no slash.
+- `map_to_schema` is put before your steps for you, so send only what comes after it: 9 steps at most.
+- Without `automation` the feed is paused and only maps.
+- Without `automation.name` the name is made from the names of the pipeline and the connection.
+
+Your client now uploads to the folder `payroll`. A file that was in that folder
+before you made the feed starts nothing. Use **Run now** on it.
+
+## Get the rows
+
+The step `send_webhook` sends `FILE_PROCESSED` when the rows are ready. The
+body is the one in
+[Webhook Request Structure](/automated-flows/sftp#2-webhook-request-structure),
+with one more field in `data`:
+
+```json
+"automation": {
+  "id": "3b1f0a52-8a52-4a7e-9a35-6d2c1f1f0a11",
+  "runId": "a7d0c1de-51c5-4a0b-8b0e-1f0f5a9d7c22"
+}
+```
+
+Then fetch the rows with `data.pipelineRunId`. See
+[Retrieve processed data](/automated-flows/sftp#retrieve-processed-data).
+
+There are two places for a webhook, and one webhook can be in one of them only:
+
+| Where | What it gets |
+|---|---|
+| `webhookIds` of the feed | Every event of the pipeline: the file came, it is processed, it failed |
+| A step `send_webhook` | `FILE_PROCESSED` only, after the mapping went well |
+
+## Copy the result
+
+A copy takes the file as it came. With `"file": "output"` it takes the file that
+the pipeline wrote:
+
+```json
+{
+  "type": "copy_to_destination",
+  "destinationId": "<destination id>",
+  "file": "output",
+  "folder": "payroll/{YYYY}-{MM}"
+}
+```
+
+The copy of `may.csv` is then named `may_processed.csv`. In this step
+`{filename}`, `{name}` and `{ext}` are those of the output.
+
+`{row_count}` has the number of rows in every step after the mapping, for
+example in the subject of a mail: `{filename}: {row_count} rows`.
+
+## The same feed for many clients
+
+Ten clients send the same kind of file, and the same steps must run for each of
+them. Make the first feed with `"allConnections": true`:
+
+```json
+{
+  "connectionId": "<connection id of the first client>",
+  "pipelineName": "payroll",
+  "schemaId": "<schema id>",
+  "mappings": { "fieldMappings": [{ "source": "Employee ID", "target": "employee_id" }] },
+  "automation": {
+    "state": "active",
+    "allConnections": true,
+    "steps": [{ "type": "send_webhook", "webhookId": "<webhook id>" }]
+  }
+}
+```
+
+For the next client send the same `pipelineName` with the other `connectionId`
+and with no `automation`. The mapping can be another one. The new pipeline joins
+the automation that is there, and the answer has `"joined": true`. A body with
+`automation` is refused with `FEED_AUTOMATION_EXISTS`, so that no setting is
+lost without a word.
+
+## When the mapping fails
+
+`map_to_schema` is tried once. The run is then `failed` with the code
+`mapping_failed`, and the steps in `onFailure` run. The reason is on the
+pipeline run: `pipelineRunId` of the run says which one.
+
+- **The mapping was wrong.** Correct it, then use **Run again** on the run of the automation.
+- **The file was wrong.** Upload it again. The new file starts a run of its own. **Run again** on the old run is then skipped with `file_changed`.
+
+`POST /files/pipeline-runs/{id}/reprocess` runs the pipeline only, and not the
+steps after it.
+
+## The pipeline of a feed
+
+- Its folder does not start it, the automation does. While the automation is paused, or after you delete it, a file that arrives in the folder starts nothing. `startedByAutomation.active` of `GET /pipelines/{id}` is then `null`.
+- Its connection and its direction cannot be changed (`PIPELINE_FIXED_BY_AUTOMATION`).
+- While an automation names it, it cannot be renamed or deleted (`PIPELINE_NAMED_BY_AUTOMATION`).
+- A pipeline that you made without a feed keeps working as before. It cannot be put into an automation later.
