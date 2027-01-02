@@ -3,7 +3,7 @@
   "info": {
     "title": "FileFeed API",
     "version": "2026-05-25",
-    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
+    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (latest `2026-05-25`; with no header, the default version of the workspace); this document describes the `2026-05-25` shape."
   },
   "servers": [
     { "url": "https://api.sftpsync.io" }

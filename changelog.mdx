@@ -277,6 +277,13 @@ These shipped within `2026-05-25` and are backwards compatible:
   list (`"[\"203.0.113.7\"]"`) and not the array of strings that this reference
   describes. Code that parses the text has to stop. On `2024-09-01` it is still
   the text. Send the `FileFeed-Version` header to be sure which one you get.
+- **A request with no version header gets the default version of the workspace.**
+  The dashboard shows that default on the **API version** page, but a request
+  with no `FileFeed-Version` header got `2024-09-01` whatever it said. Now it gets
+  the default. If yours is `2026-05-25` and you send no header, `ipWhitelist`
+  of a connection is an array and not the JSON text of one, and the `/clients`
+  routes answer with the `Deprecation` headers. To stay on the older version,
+  send `FileFeed-Version: 2024-09-01`.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
@@ -304,6 +311,9 @@ receive `410 Gone`:
   "migration_url": "https://docs.filefeed.io/migration/v1-to-v2"
 }
 ```
+
+A request with no header does not get the `410`. When the default version of its
+workspace is `2024-09-01`, it gets the oldest version that is still served.
 
 ---
 
