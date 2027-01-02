@@ -251,7 +251,8 @@ goes on from the step that failed.
 A webhook can arrive more than once, for example when your endpoint did the work
 and answered too late. `event` and `data.automation.runId` are the same on every
 attempt. Use the two together to drop a repeat. `runId` alone is not enough: a
-run that fails sends `AUTOMATION_RUN_FAILED` with the same `runId`.
+run that fails sends `AUTOMATION_RUN_FAILED` with the same `runId`. In a rare case
+a mail goes out twice too.
 </Warning>
 
 ### The event `AUTOMATION_RUN_FAILED`
@@ -328,7 +329,7 @@ first step and with the steps of now. Runs are kept for 90 days.
 
 - **Change.** `PATCH /automations/{id}` changes what you send and keeps the rest. `trigger`, `steps` and `onFailure` are each replaced whole. A run that was made before keeps the steps it was made with.
 - **Pause.** `POST /automations/{id}/pause`. No new file starts a run, and the runs that wait are skipped.
-- **Turn on again.** `POST /automations/{id}/resume`. It starts from now. With `{ "catchUp": true }` the files that came during the pause run too. This works for `file_arrived`. A schedule goes on at its next time.
+- **Turn on again.** `POST /automations/{id}/resume`. It starts from now. With `{ "catchUp": true }` the files that came during the pause run too. A schedule goes on at its next time. When it has `changedSinceLastRun`, send `catchUp` too, or the files that changed during the pause are left out.
 - **Delete.** `DELETE /automations/{id}` removes the automation and its runs. The files that it copied stay.
 
 Admins and owners can do this. A member can look at automations and runs. A user

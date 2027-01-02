@@ -801,6 +801,10 @@
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
           "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "502": {
+            "description": "The folder of the pipeline could not be made. Nothing was saved: try again.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationError" } } }
+          },
           "503": { "$ref": "#/components/responses/AutomationBusy" }
         }
       }
@@ -2985,7 +2989,11 @@
           "error": { "type": "string" },
           "code": { "type": "string", "example": "UNKNOWN_VARIABLE", "description": "A fixed code. See [Codes](/automations/codes)." },
           "path": { "type": "string", "example": "steps[1].folder", "description": "The part of the body that is wrong." },
-          "errors": { "type": "array", "description": "Every fault, with `INVALID_DEFINITION`.", "items": { "type": "string" } },
+          "errors": {
+            "type": "array",
+            "description": "Every fault, with `INVALID_DEFINITION`, and for a mapping that does not fit the schema.",
+            "items": { "type": "string" }
+          },
           "fields": { "type": "array", "description": "The secrets to send again, with `SECRET_REQUIRED`.", "items": { "type": "string" } },
           "variable": { "type": "string", "description": "The variable that is refused, with `UNKNOWN_VARIABLE` and `VARIABLE_NEEDS_MAP_STEP`." },
           "types": { "type": "array", "description": "The kinds that cannot run yet, with `STEP_NOT_AVAILABLE`.", "items": { "type": "string" } },
@@ -3003,7 +3011,7 @@
             "items": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } }, "required": ["id", "name"] }
           }
         },
-        "required": ["statusCode", "message", "error"]
+        "required": ["message"]
       },
       "DestinationType": { "type": "string", "enum": ["S3", "SFTP"] },
       "DestinationS3": {

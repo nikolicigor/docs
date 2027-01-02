@@ -86,9 +86,12 @@ When one part of the body is wrong, `path` names it, such as `steps[1].folder`.
 
 These have no `code`:
 
-- A `400` for a body of the wrong shape: a missing `name`, a field of the wrong type, a field that does not exist. `message` is then a list of sentences.
+- A `400` for a body of the wrong shape: a missing `name`, a field of the wrong type, a field that does not exist. `message` is then a list of sentences. A fault inside `trigger`, `steps` or `onFailure` does have a code.
+- A `400` of `POST /automations/feeds` when the mapping does not fit the schema. `message` is one sentence, and `errors` lists each fault.
+- A `400` of `GET /automation-runs` for a wrong parameter.
 - A `409` of `POST /automations/feeds` when the connection has a pipeline of this name, or an active one for this schema.
 - A `404` of `POST /automations/feeds` when the schema or a webhook of `webhookIds` does not exist.
+- A `502` of `POST /automations/feeds` when the folder could not be made. Nothing was saved. Try again.
 - A `403` and every other `404`.
 
 ### The definition
@@ -151,7 +154,7 @@ These have no `code`:
 
 | Code | Status | Meaning |
 |---|---|---|
-| `INVALID_DESTINATION` | 400 | The block `s3` or `sftp` is missing, not complete, or of the other type. `path` says which part. |
+| `INVALID_DESTINATION` | 400 | A setting of `s3` or `sftp` is wrong, two settings do not go together, or a change of `type` came without the whole new block. `path` says which part. |
 | `SECRET_REQUIRED` | 400 | A new place needs its secret again. `fields` lists what to send. |
 | `S3_ENDPOINT_NOT_ALLOWED` | 400 | The address in `s3.endpoint` cannot be found, or it is not public. |
 | `SFTP_HOST_NOT_ALLOWED` | 400 | The host cannot be found, or it is not public. |
