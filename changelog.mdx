@@ -153,6 +153,11 @@ These shipped within `2026-05-25` and are backwards compatible:
 
 #### Behaviour change on every version
 
+- **Two updates of one forwarding rule at the same time.**
+  `PATCH /storage-forwarding/rules/{id}` answers `409` when another request
+  changed the rule while it was handled, and nothing of it is saved. Read the
+  rule and send the change again. Before, both answered `200`, and the two
+  could join, for example the old host with the new password.
 - **Documents no longer replace a file without being told to.**
   `POST /documents/upload-url`, `POST /documents/move` and
   `POST /documents/rename` used to replace what was already at the
