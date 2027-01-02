@@ -80,7 +80,7 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get pipeline run data (paginated)",
-        "description": "The processed rows of this run. Send `offset` or `limit` to get a page, as in the example. Without both, the answer is the plain list of all rows. Each run keeps its own rows, also when several files of the pipeline had the same name. Runs from before this rule give the rows of the newest file with their name. A delete of the processed file in Documents or with the API deletes the rows of every run with that file name.",
+        "description": "The processed rows of this run. Send `offset` or `limit` to get a page, as in the example. Without both, the answer is the plain list of all rows. Each run keeps its own rows, also when several files of the pipeline had the same name. Runs from before this rule give the rows of the newest file with their name. A delete of the `_processed.json` file in Documents or with the API deletes the rows of every run with that file name.",
         "operationId": "getPipelineRunData",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
@@ -89,7 +89,7 @@
         ],
         "responses": {
           "200": { "description": "A page of the rows, or the plain list of all rows when neither `offset` nor `limit` was sent", "content": { "application/json": { "schema": { "oneOf": [ { "$ref": "#/components/schemas/PipelineRunDataResponse" }, { "type": "array", "items": { "type": "object", "additionalProperties": true } } ] }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } },
-          "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, the run has no rows (it is still in progress, it failed before it made any, or its processed file was deleted in Documents or with the API), and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file by pipeline run ID: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } },
+          "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, the run has no rows (it is still in progress, it failed before it made any, or its `_processed.json` file was deleted in Documents or with the API), and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file by pipeline run ID: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } },
           "404": { "description": "There is no such run in this workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
