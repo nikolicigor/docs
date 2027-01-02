@@ -349,7 +349,8 @@ For endpoint details and payload schemas, see the API Reference.
     <Note>
     `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
     2.8.0**. With an older SDK the API answers the same, and TypeScript does
-    not know the fields.
+    not know the fields. In 2.8.0 the type of `error.data` does not have
+    `keptAtSource` yet: the list is there, and TypeScript does not know it.
     </Note>
   </Accordion>
 
