@@ -14,7 +14,8 @@ This page is for plain storage. A file dropped in the folder of a
 <Note>
   The event is part of hosted SFTP storage. `GET /storage-events/enabled` answers
   with `"enabled": true` when it is on for your workspace. When the value is
-  `false`, the other storage event routes answer 404.
+  `false`, the other storage event routes answer 404 with
+  `"code": "FEATURE_OFF"`.
 </Note>
 
 ## Set it up
