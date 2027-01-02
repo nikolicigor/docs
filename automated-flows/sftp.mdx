@@ -502,9 +502,9 @@ Each run keeps its own rows. A feed that sends `employees.csv` every day makes
 a run a day, and each run gives back the rows of its own file. In the folder,
 `employees_processed.json` holds the rows of the newest one.
 
-A `404` says that the run has no rows: it failed before it made any, or its
-processed file was deleted. A `502` says that storage could not be read at this
-moment, so try again.
+When a run has no rows, because it failed before it made any or its processed
+file was deleted, the answer is a `400` with `code: "PROCESSED_FILE_NOT_FOUND"`.
+With `code: "PROCESSED_FILE_READ_FAILED"` the read failed on our side: try again.
 
 Finding the pipeline run ID:
 - In the app: Dashboard → Pipeline Runs

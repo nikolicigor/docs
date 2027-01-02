@@ -85,9 +85,8 @@
         ],
         "responses": {
           "200": { "description": "Processed data page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRunDataResponse" }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } },
-          "400": { "description": "`offset` or `limit` is not a number, the pipeline of the run was deleted, or the processed file is too large to read. The same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
-          "404": { "description": "There is no such run, or it has no rows: it failed before it made any, or its processed file was deleted.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
-          "502": { "description": "The processed file could not be read from storage at this moment. Try again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+          "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, the run has no rows (it failed before it made any, or its processed file was deleted), and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file by pipeline run ID: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } },
+          "404": { "description": "There is no such run in this workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
     },

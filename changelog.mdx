@@ -174,10 +174,10 @@ These shipped within `2026-05-25` and are backwards compatible:
   used to read the newest processed file with the name of the run, so a feed
   that sends `employees.csv` every day gave each of its runs the same rows. Now
   a run gives its own. Runs from before this change still read the file with
-  their name. The status codes of `GET /files/pipeline-runs/:id` and
-  `GET /files/json` also say more: `404` when there is no processed file, `502`
-  when storage could not be read and you can try again. Both were `400`. This
-  holds on every `FileFeed-Version`.
+  their name. When `GET /files/pipeline-runs/:id` or `GET /files/json` cannot
+  give the rows, the `400` has a new field `code`: `PROCESSED_FILE_NOT_FOUND`
+  when there is no processed file, `PROCESSED_FILE_READ_FAILED` when the read
+  failed on our side and you can try again.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
