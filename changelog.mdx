@@ -252,6 +252,24 @@ These shipped within `2026-05-25` and are backwards compatible:
 - **The Zapier unsubscribe route removes only Zapier subscriptions.** Before,
   `DELETE /webhooks/zapier/pipeline-run-events/unsubscribe` removed any webhook
   of the workspace. The id of another webhook is now a `404`.
+- **Each pipeline run keeps its own rows.** `GET /files/pipeline-runs/:id`, the
+  link of `/files/pipeline-runs/:id/processed` and `GET /pipeline-runs/delta`
+  used to read the newest processed file with the name of the run, so a feed
+  that sends `employees.csv` every day gave each of its runs the same rows. Now
+  a run gives its own. Runs from before this change still read the file with
+  their name. When `GET /files/pipeline-runs/:id` or `GET /files/json` cannot
+  give the rows, the `400` has a new field `code`: `PROCESSED_FILE_NOT_FOUND`
+  when there is no processed file, `PROCESSED_FILE_READ_FAILED` when the read
+  failed on our side and you can try again. A `400` without a `code` has its
+  reason in `message`.
+- **An older run no longer gets a newer file.** The link of
+  `/files/pipeline-runs/:id/original`, `POST /files/pipeline-runs/:id/reprocess`
+  and `POST /files/search` used to take the newest file with the name of the
+  run. Now they take only the file that the run read. When it was deleted, moved
+  or replaced, the first two answer `404` with the `code`
+  `ORIGINAL_FILE_NOT_FOUND` or `ORIGINAL_FILE_REPLACED`, and the search lists
+  the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. For
+  a run from before this change, a newer file is seen only when its size differs.
 
 #### Fixed in `2026-05-25`
 
