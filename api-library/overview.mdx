@@ -279,7 +279,7 @@ For endpoint details and payload schemas, see the API Reference.
     | createUploadTicket | `createUploadTicket(params)` | Presigned single/multipart upload. |
     | completeUpload / abortUpload | `(params)` | Finalize / cancel a multipart upload. |
     | createFolder / move / rename | `(params)` | Folder + path operations. |
-    | deleteObject / deleteFolder / bulkDelete | `(params)` | Delete (force = admin only). |
+    | deleteObject / deleteFolder / bulkDelete | `(params)` | Delete (force = admin only). The path of a file in `deleteFolder`, or a wrong `isFolder` in `bulkDelete`, is refused. |
 
     ```ts
     const page = await filefeed.documents.browse({ connectionId: 'conn_1' });
