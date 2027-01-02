@@ -96,13 +96,16 @@
         "tags": ["Pipeline Runs"],
         "summary": "Acknowledge a pipeline run",
         "operationId": "ackPipelineRun",
+        "description": "Takes only `acknowledged`, for a run that is `completed`, `delivered` or `acknowledged`. To send it again for an acknowledged run is no error.",
         "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatchRunStatusRequest" }, "example": { "status": "acknowledged" } } }
         },
         "responses": {
-          "200": { "description": "Updated pipeline run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRun" } } } }
+          "200": { "description": "Updated pipeline run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRun" } } } },
+          "400": { "description": "A status other than `acknowledged`. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "404": { "description": "No such run, or it is still running or failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
     },
@@ -698,7 +701,7 @@
       "post": { "tags": ["Webhooks"], "summary": "Subscribe Zapier to pipeline-run events", "description": "Registers a workspace-level PIPELINE_RUN_EVENT webhook that fires on every run.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "targetUrl": { "type": "string", "format": "uri" } }, "required": ["targetUrl"] } } } }, "responses": { "201": { "description": "Subscription", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ZapierPipelineRunSubscription" } } } } } }
     },
     "/webhooks/zapier/pipeline-run-events/unsubscribe": {
-      "delete": { "tags": ["Webhooks"], "summary": "Unsubscribe Zapier from pipeline-run events", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } } } }, "responses": { "200": { "description": "Unsubscribed", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" } }, "required": ["success"] } } } } } }
+      "delete": { "tags": ["Webhooks"], "summary": "Unsubscribe Zapier from pipeline-run events", "description": "Removes a subscription that the subscribe route made. The id of any other webhook is a 404. The `id` is in the body of the request. A client that sends no body with `DELETE` calls `DELETE /webhooks/{id}`, which removes the subscription too.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } } } }, "responses": { "200": { "description": "Unsubscribed", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" } }, "required": ["success"] } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/storage-forwarding/enabled": {
       "get": {
@@ -948,9 +951,10 @@
       "ErrorResponse": {
         "type": "object",
         "properties": {
-          "message": { "type": "string" },
+          "message": { "oneOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ], "description": "A text, or a list of texts. Most `400` answers for a wrong field in the body or the query are a list." },
           "statusCode": { "type": "integer" },
-          "error": { "type": "string" }
+          "error": { "type": "string" },
+          "code": { "type": "string", "description": "Name of the cause, on the errors that have one. Match on it and not on `message`. `FEATURE_OFF` on a 404: the feature of this route is off for your workspace." }
         }
       },
       "MessageResponse": {
@@ -973,14 +977,14 @@
           "mimetype": { "type": "string" },
           "metadata": { "type": "object", "additionalProperties": true },
           "status": { "$ref": "#/components/schemas/PipelineRunStatus" },
-          "pipelineDirection": { "type": "string", "enum": ["inbound", "outbound"], "description": "Direction of the pipeline that produced this run." },
+          "pipelineDirection": { "type": "string", "enum": ["inbound", "outbound", null], "nullable": true, "description": "Direction of the pipeline that produced this run. Null when the pipeline was deleted." },
           "errorMessage": { "type": "string" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
           "processedAt": { "type": "string", "format": "date-time" },
           "clientId": { "type": "string" },
           "schemaId": { "type": "string" },
-          "pipelineId": { "type": "string" },
+          "pipelineId": { "type": "string", "nullable": true, "description": "Null when the pipeline was deleted." },
           "pipelineName": { "type": "string", "nullable": true, "description": "Name of the originating pipeline. `DELETED PIPELINE` when the pipeline was deleted." },
           "isPipelineDeleted": { "type": "boolean", "description": "True when the originating pipeline has been deleted." },
           "client": { "type": "object", "nullable": true, "description": "Originating connection's display name, resolved from the SFTP/email child connection.", "properties": { "name": { "type": "string", "nullable": true } } }
@@ -1084,7 +1088,7 @@
           "useHostedSFTP": { "type": "boolean" },
           "awsUserName": { "type": "string", "description": "Server-generated SFTP username slug for a FileFeed-hosted connection. (Outbound uploads reference a connection by its human-readable `name`, not this slug.)" },
           "awsPublicKey": { "type": "string" },
-          "ipWhitelist": { "type": "array", "items": { "type": "string" } },
+          "ipWhitelist": { "type": "array", "nullable": true, "items": { "type": "string" }, "description": "Addresses and CIDR ranges that may sign in to the FileFeed-hosted SFTP login. Null or empty: every address. On version `2024-09-01` this is the JSON text of the array.", "example": ["203.0.113.7", "198.51.100.0/24"] },
           "sftpServerDataId": { "type": "string" },
           "sftpServer": { "$ref": "#/components/schemas/SftpServerData" },
           "emailInbox": { "$ref": "#/components/schemas/EmailInbox" },

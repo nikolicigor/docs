@@ -231,6 +231,27 @@ These shipped within `2026-05-25` and are backwards compatible:
   `POST /documents/move` and `POST /documents/rename` answered `500` and the
   rename of a pipeline `502`, and a folder could be copied in part. Now nothing
   is copied, and the message says which path is too long.
+- **A feature that is off says so.** A route of a feature that is off for your
+  workspace (storage links, storage events, forwarding) still answers `404`
+  with the same `message`. The body now has `code: "FEATURE_OFF"` too, so you
+  can tell it from a wrong address.
+- **Runs of a deleted pipeline.** `GET /pipeline-runs` and
+  `GET /pipeline-runs/:id` now answer `isPipelineDeleted: true` and
+  `pipelineName: "DELETED PIPELINE"` for them, as documented. Before, they
+  answered `false` and no name. `pipelineId` and `pipelineDirection` are `null`.
+- **Only `acknowledged` can be set.** `PATCH /pipeline-runs/:id/status` took any
+  status, and a run that was set to `processing` or `failed` could not be
+  acknowledged again. Any other status is now a `400`.
+- **The Zapier unsubscribe route removes only Zapier subscriptions.** Before,
+  `DELETE /webhooks/zapier/pipeline-run-events/unsubscribe` removed any webhook
+  of the workspace. The id of another webhook is now a `404`.
+
+#### Fixed in `2026-05-25`
+
+- **`ipWhitelist` is an array.** The connection routes sent the JSON text of the
+  list (`"[\"203.0.113.7\"]"`) and not the array of strings that this reference
+  describes. Code that parses the text has to stop. On `2024-09-01` it is still
+  the text. Send the `FileFeed-Version` header to be sure which one you get.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
