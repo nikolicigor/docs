@@ -113,10 +113,12 @@
       "post": {
         "tags": ["Pipeline Runs"],
         "summary": "Reprocess a pipeline run",
+        "description": "Runs the pipeline again on the file that this run read, as a new run. When that file was deleted or replaced, the answer is a 404 and nothing starts.",
         "operationId": "reprocessPipelineRun",
         "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
         "responses": {
-          "201": { "description": "Reprocess scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MessageResponse" }, "example": { "message": "Reprocess scheduled" } } } }
+          "201": { "description": "Reprocess scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MessageResponse" }, "example": { "message": "Reprocess scheduled" } } } },
+          "404": { "description": "There is no such run in this workspace, or its file is no longer in storage. For the file, `code` says why: `ORIGINAL_FILE_NOT_FOUND`, it was deleted, or `ORIGINAL_FILE_REPLACED`, a newer file with the same name took its place.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The original file of pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 is no longer in storage: a newer file with the name \"employees.csv\" replaced it.", "error": "Not Found", "code": "ORIGINAL_FILE_REPLACED" } } } }
         }
       }
     },
@@ -124,12 +126,14 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get presigned URL for original file",
+        "description": "A link to the file that this run read. Open it soon: when a newer file with the same name arrives before the link expires, the link gives the newer one. For a run from before this rule, a newer file is seen only when its size differs.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
           { "name": "expiresIn", "in": "query", "schema": { "type": "integer" } }
         ],
         "responses": {
-          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } }
+          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } },
+          "404": { "description": "There is no such run in this workspace, or its file is no longer in storage. For the file, `code` says why: `ORIGINAL_FILE_NOT_FOUND`, it was deleted, or `ORIGINAL_FILE_REPLACED`, a newer file with the same name took its place.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The original file of pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 is no longer in storage: a newer file with the name \"employees.csv\" replaced it.", "error": "Not Found", "code": "ORIGINAL_FILE_REPLACED" } } } }
         }
       }
     },

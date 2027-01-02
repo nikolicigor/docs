@@ -507,6 +507,13 @@ When a run has no rows, because it failed before it made any or its processed
 file was deleted, the answer is a `400` with `code: "PROCESSED_FILE_NOT_FOUND"`.
 With `code: "PROCESSED_FILE_READ_FAILED"` the read failed on our side: try again.
 
+The file that came in is not kept per run. The next `employees.csv` replaces it
+in the folder. The original file, a reprocess and the search of an older run
+then say that its file is gone, and do not take the newer one: the first two
+answer a `404` with `code: "ORIGINAL_FILE_REPLACED"`, or
+`"ORIGINAL_FILE_NOT_FOUND"` when the file was deleted. To keep each file, give it
+a name of its own, for example with the date in it.
+
 Finding the pipeline run ID:
 - In the app: Dashboard → Pipeline Runs
 - Via webhook: included in webhook payloads
