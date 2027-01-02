@@ -1087,7 +1087,7 @@
           "useHostedSFTP": { "type": "boolean" },
           "awsUserName": { "type": "string", "description": "Server-generated SFTP username slug for a FileFeed-hosted connection. (Outbound uploads reference a connection by its human-readable `name`, not this slug.)" },
           "awsPublicKey": { "type": "string" },
-          "ipWhitelist": { "type": "array", "nullable": true, "items": { "type": "string" }, "description": "Addresses and CIDR ranges that may sign in to the FileFeed-hosted SFTP login. Null or empty: every address. On version `2024-09-01` this is the JSON text of the array.", "example": ["203.0.113.7", "198.51.100.0/24"] },
+          "ipWhitelist": { "type": "array", "nullable": true, "items": { "type": "string" }, "description": "Addresses and CIDR ranges that may sign in to the FileFeed-hosted SFTP login. Null or empty: every address. On version `2024-09-01`, which is also the version of a request with no `FileFeed-Version` header, this is the JSON text of the array.", "example": ["203.0.113.7", "198.51.100.0/24"] },
           "sftpServerDataId": { "type": "string" },
           "sftpServer": { "$ref": "#/components/schemas/SftpServerData" },
           "emailInbox": { "$ref": "#/components/schemas/EmailInbox" },

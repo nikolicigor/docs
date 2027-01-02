@@ -202,8 +202,8 @@ These shipped within `2026-05-25` and are backwards compatible:
 
 - **`ipWhitelist` is an array.** The connection routes sent the JSON text of the
   list (`"[\"203.0.113.7\"]"`) and not the array of strings that this reference
-  describes. Code that parses the text has to stop. On `2024-09-01` it is still
-  the text.
+  describes. Code that parses the text has to stop. On `2024-09-01`, and on a
+  request with no `FileFeed-Version` header, it is still the text.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
