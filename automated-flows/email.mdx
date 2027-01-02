@@ -206,9 +206,12 @@ storage. Otherwise the message is dropped.
 - **255 characters** for the file name of an attachment.
 
 When a limit leaves attachments out, the message gets one extra failed run. Its
-file name is `(N attachments not processed)` and its error message says why. Send
-those files again in another message, or with a shorter name. An inbox without a
-pipeline makes no runs: it keeps the first 50 attachments and shortens a long
+file name is `(N attachments not processed)`, or `(1 attachment not processed)`
+for one file, and its error message says why. Send those files again in another
+message, or with a shorter name.
+
+A connection with no active inbound pipeline makes no runs. Where the email inbox
+is on for your workspace, it keeps the first 50 attachments and shortens a long
 name.
 
 ## Browse received files
