@@ -468,7 +468,7 @@
       "get": { "tags": ["Files"], "summary": "Get a processed JSON file by name", "description": "Retrieve a processed JSON file's content, located by connection name, file name, and pipeline. Supply offset/limit to page an array file.", "parameters": [ { "name": "clientName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The connection's display name the file belongs to." }, { "name": "fileName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "File name, without extension." }, { "name": "pipelineId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" } }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } } ], "responses": { "200": { "description": "Processed JSON file content", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonFileResponse" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/files/search": {
-      "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search rows across processed files belonging to the given pipeline runs. pipelineRunIds is required. Without a searchTerm the answer has no results. The search stops at 10 matching rows in each file.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }
+      "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search the rows of the original files of the given pipeline runs. pipelineRunIds is required. Without a searchTerm the answer has no results. The search stops at 10 matching rows in each file.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }
     },
     "/notifications/preferences/{clientId}": {
       "get": { "tags": ["Notifications"], "summary": "Get notification preferences", "description": "List a connection's notification preferences, ordered by event type then channel. The path segment is named `clientId` for back-compat — it is the connection id.", "parameters": [ { "name": "clientId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Connection id." } ], "responses": { "200": { "description": "Preferences", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/NotificationPreference" } } } } } } },
@@ -1699,7 +1699,7 @@
         "properties": {
           "pipelineRunIds": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
           "searchTerm": { "type": "string", "description": "At least 2 characters. Without it the answer has no results; read all rows of a run with `GET /files/pipeline-runs/{id}`." },
-          "fieldName": { "type": "string", "description": "Search only this field and the values below it. A path searches one of them: `address.city`, and `lines.sku` for a field of each object in a list." },
+          "fieldName": { "type": "string", "description": "Search only this field and the values below it. Use the name in the original file, before the mapping of the pipeline. A path searches one of them: `address.city`, and `lines.sku` for a field of each object in a list." },
           "exactMatch": { "type": "boolean", "description": "The whole value must be equal to the term. In a list of plain values, one of the values can match." },
           "caseSensitive": { "type": "boolean" },
           "offset": { "type": "integer" },
@@ -1716,7 +1716,7 @@
           "clientName": { "type": "string" },
           "rowIndex": { "type": "integer" },
           "rowData": { "type": "object", "additionalProperties": true, "description": "The values that match, by the names in `matchingFields`. A list of plain values comes whole. A field of the objects in a list has the list of its values that match. A row with hundreds of matches below its fields gives the first ones." },
-          "matchingFields": { "type": "array", "items": { "type": "string" }, "description": "The fields where the term was found. A value below a field has its path as its name: `address.city`, and `lines.sku` for a field of the objects in a list." },
+          "matchingFields": { "type": "array", "items": { "type": "string" }, "description": "The fields where the term was found, by their names in the original file. A value below a field has its path as its name: `address.city`, and `lines.sku` for a field of the objects in a list." },
           "processedAt": { "type": "string", "format": "date-time" }
         },
         "required": ["pipelineRunId", "filename", "rowIndex", "rowData", "matchingFields", "processedAt"]
