@@ -60,6 +60,7 @@ Tool group: `storage`
 | `documents_create_folder` | write | Create folder |
 | `documents_move` | write | Move file or folder |
 | `documents_rename` | write | Rename file or folder |
+| `documents_get_move` | read | Get folder move status |
 | `documents_delete_object` | write, deletes | Delete file |
 | `documents_delete_folder` | write, deletes | Delete folder |
 | `documents_bulk_delete` | write, deletes | Delete several files or folders |
@@ -73,8 +74,15 @@ The same holds when a file takes the name while an upload is on its way:
 the file that is there stays.
 
 A file that is uploaded again under its old path while `documents_move` or
-`documents_rename` runs stays there too. The answer lists its path in
+`documents_rename` runs stays there too. So does a file of a folder when another
+file comes to its new path meanwhile. The answer lists the paths in
 `keptAtSource`.
+
+A folder with many files can take longer to move than one tool call. The call
+then fails with the code `MOVE_STILL_RUNNING` and the move goes on. The answer
+tells the assistant to call `documents_get_move` until the move is done. The
+same holds for `pipelines_update` with a new name, which renames the folder of
+the pipeline.
 
 ## Share links and upload links
 

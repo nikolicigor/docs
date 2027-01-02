@@ -227,8 +227,8 @@
     },
     "/pipelines/{id}": {
       "get": { "tags": ["Pipelines"], "summary": "Get pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Pipelines"], "summary": "Update pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePipelineParams" } } } }, "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } } } },
-      "delete": { "tags": ["Pipelines"], "summary": "Delete pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" } } }
+      "patch": { "tags": ["Pipelines"], "summary": "Update pipeline", "description": "A new `name` also renames the folder of the pipeline. With many files that can take longer than `waitSeconds`. The call then answers 504 with `code: \"MOVE_STILL_RUNNING\"` and a `moveId`, and the rename goes on: read `GET /documents/moves/{moveId}`. The pipeline has the whole change once the files are copied. Until the rename has ended, no other pipeline of the connection can take the old or the new name: that answers 409 with `code: \"ANOTHER_MOVE_RUNNING\"`.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePipelineParams" } } } }, "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "description": "The name is taken, a move uses the folder with the old or the new name (`code: \"ANOTHER_MOVE_RUNNING\"`), or the pipeline was changed while its files were copied. Nothing was saved.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "504": { "$ref": "#/components/responses/MoveStillRunning" } } },
+      "delete": { "tags": ["Pipelines"], "summary": "Delete pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" }, "409": { "description": "A rename of this pipeline still moves its files, or a move uses its folder (`code: \"ANOTHER_MOVE_RUNNING\"`). Nothing was deleted.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } }
     },
     "/pipelines/{id}/toggle-active": {
       "patch": { "tags": ["Pipelines"], "summary": "Toggle pipeline active status", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } } } }
@@ -427,10 +427,13 @@
       "post": { "tags": ["Documents"], "summary": "Create a folder", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFolderParams" } } } }, "responses": { "201": { "description": "Created folder", "content": { "application/json": { "schema": { "type": "object", "properties": { "created": { "type": "boolean", "enum": [true] }, "path": { "type": "string" } }, "required": ["created", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } }
     },
     "/documents/move": {
-      "post": { "tags": ["Documents"], "summary": "Move a file or folder", "description": "`to` is the full new path, including the name. What is already at `to` is not replaced: a file onto a file, or a folder onto a folder, answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. A folder that moves into a folder it lies in (`a/b` to `a`) is refused when it holds a folder of its own name (`a/b/b`), also with `overwrite: true`. That 409 has no `code`, and nothing was changed: rename the inner folder first.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MoveParams" } } } }, "responses": { "201": { "description": "Moved", "content": { "application/json": { "schema": { "type": "object", "properties": { "moved": { "type": "boolean", "enum": [true] }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["moved"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Move a file or folder", "description": "`to` is the full new path, including the name. What is already at `to` is not replaced: a file onto a file, or a folder onto a folder, answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. A folder that moves into a folder it lies in (`a/b` to `a`) is refused when it holds a folder of its own name (`a/b/b`), also with `overwrite: true`. That 409 has no `code`, and nothing was changed: rename the inner folder first. A folder with many files can take longer than `waitSeconds`. The call then answers 504 with `code: \"MOVE_STILL_RUNNING\"` and a `moveId`, and the move goes on: read `GET /documents/moves/{moveId}`. The same call sent again joins the move that runs. Another move that uses one of the two folders is refused with 409 and `code: \"ANOTHER_MOVE_RUNNING\"`, and nothing is started.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MoveParams" } } } }, "responses": { "201": { "description": "Moved", "content": { "application/json": { "schema": { "type": "object", "properties": { "moved": { "type": "boolean", "enum": [true] }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that are still at the source, as paths relative to the connection root. A file that is uploaded there while the move runs is not deleted: the copy can be the older file. A file of a folder is not copied when another file came to its new path after the move began: that one is not replaced. Not in the answer when there is none." } }, "required": ["moved"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExistsOrMoving" }, "504": { "$ref": "#/components/responses/MoveStillRunning" } } }
     },
     "/documents/rename": {
-      "post": { "tags": ["Documents"], "summary": "Rename a file or folder", "description": "A file or folder that already has the new name is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameParams" } } } }, "responses": { "201": { "description": "Renamed", "content": { "application/json": { "schema": { "type": "object", "properties": { "renamed": { "type": "boolean", "enum": [true] }, "path": { "type": "string" }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["renamed", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Rename a file or folder", "description": "A file or folder that already has the new name is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. A folder with many files can take longer than `waitSeconds`. The call then answers 504 with `code: \"MOVE_STILL_RUNNING\"` and a `moveId`, and the move goes on: read `GET /documents/moves/{moveId}`. The same call sent again joins the move that runs. Another move that uses one of the two folders is refused with 409 and `code: \"ANOTHER_MOVE_RUNNING\"`, and nothing is started.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameParams" } } } }, "responses": { "201": { "description": "Renamed", "content": { "application/json": { "schema": { "type": "object", "properties": { "renamed": { "type": "boolean", "enum": [true] }, "path": { "type": "string" }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that are still at the source, as paths relative to the connection root. A file that is uploaded there while the move runs is not deleted: the copy can be the older file. A file of a folder is not copied when another file came to its new path after the move began: that one is not replaced. Not in the answer when there is none." } }, "required": ["renamed", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExistsOrMoving" }, "504": { "$ref": "#/components/responses/MoveStillRunning" } } }
+    },
+    "/documents/moves/{moveId}": {
+      "get": { "tags": ["Documents"], "summary": "Get the state of a folder move", "description": "How a folder move, a folder rename or the rename of a pipeline is going. Use the `moveId` of a 504 with `code: \"MOVE_STILL_RUNNING\"`. Ask again every few seconds until `status` is `done` or `failed`.", "parameters": [ { "name": "moveId", "in": "path", "required": true, "schema": { "type": "string" } }, { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "The move", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FolderMove" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/documents/object": {
       "delete": { "tags": ["Documents"], "summary": "Delete a file", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
@@ -471,7 +474,9 @@
       "NotFound": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "Forbidden": { "description": "Forbidden — e.g. a protected pipeline folder without admin + force.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "Conflict": { "description": "Conflict — e.g. the target already exists.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
-      "DestinationExists": { "description": "Something is already at the destination and the request did not carry `overwrite: true`. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DestinationExistsError" }, "example": { "statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } }
+      "DestinationExists": { "description": "Something is already at the destination and the request did not carry `overwrite: true`. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DestinationExistsError" }, "example": { "statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } },
+      "DestinationExistsOrMoving": { "description": "`DESTINATION_EXISTS`: something is already at the destination and the request did not carry `overwrite: true`. `ANOTHER_MOVE_RUNNING`: another move uses one of the two folders. Nothing was changed.", "content": { "application/json": { "schema": { "oneOf": [ { "$ref": "#/components/schemas/DestinationExistsError" }, { "$ref": "#/components/schemas/FolderMoveError" } ] }, "examples": { "destinationExists": { "value": { "statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } }, "anotherMoveRunning": { "value": { "statusCode": 409, "message": "The folder \"inbox\" is being moved to \"archive\" at this moment. Nothing was started. Try again when that move has ended.", "error": "Conflict", "code": "ANOTHER_MOVE_RUNNING", "moveId": "0b0c9a52-6b0e-4b59-9d0c-3f6a1f1c2d3e" } } } } } },
+      "MoveStillRunning": { "description": "The folder takes longer to move than the request waits. The move goes on by itself, also after a restart on our side.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/FolderMoveError" }, "example": { "statusCode": 504, "message": "The folder is still being moved. The move goes on by itself. It is not finished yet, so some files can be at the old path and some at the new one.", "error": "Gateway Timeout", "code": "MOVE_STILL_RUNNING", "moveId": "0b0c9a52-6b0e-4b59-9d0c-3f6a1f1c2d3e" } } } }
     },
     "schemas": {
       "Pagination": {
@@ -810,7 +815,10 @@
         "required": ["name", "mappings", "clientId", "schemaId"]
       },
       "UpdatePipelineParams": {
-        "allOf": [ { "$ref": "#/components/schemas/CreatePipelineParams" } ]
+        "allOf": [ { "$ref": "#/components/schemas/CreatePipelineParams" } ],
+        "properties": {
+          "waitSeconds": { "type": "integer", "minimum": 0, "maximum": 50, "default": 50, "description": "With a new `name`. How long the request waits for the end of the move before it answers 504 `MOVE_STILL_RUNNING`. Use less than the time limit of your HTTP client." }
+        }
       },
 
       "Webhook": {
@@ -1161,7 +1169,8 @@
           "from": { "type": "string" },
           "to": { "type": "string" },
           "force": { "type": "boolean" },
-          "overwrite": { "type": "boolean", "description": "Replace the file at `to`, or merge into the folder at `to` (files of the same name are replaced). Default false: a taken `to` answers 409 `DESTINATION_EXISTS`." }
+          "overwrite": { "type": "boolean", "description": "Replace the file at `to`, or merge into the folder at `to` (files of the same name are replaced). Default false: a taken `to` answers 409 `DESTINATION_EXISTS`." },
+          "waitSeconds": { "type": "integer", "minimum": 0, "maximum": 50, "default": 50, "description": "For a folder. How long the request waits for the end of the move before it answers 504 `MOVE_STILL_RUNNING`. Use less than the time limit of your HTTP client." }
         },
         "required": ["connectionId", "from", "to"]
       },
@@ -1172,9 +1181,36 @@
           "path": { "type": "string" },
           "newName": { "type": "string", "description": "Single path segment (no slashes)." },
           "force": { "type": "boolean" },
-          "overwrite": { "type": "boolean", "description": "Replace the file that has the new name, or merge into the folder that has it (files of the same name are replaced). Default false: a taken name answers 409 `DESTINATION_EXISTS`." }
+          "overwrite": { "type": "boolean", "description": "Replace the file that has the new name, or merge into the folder that has it (files of the same name are replaced). Default false: a taken name answers 409 `DESTINATION_EXISTS`." },
+          "waitSeconds": { "type": "integer", "minimum": 0, "maximum": 50, "default": 50, "description": "For a folder. How long the request waits for the end of the move before it answers 504 `MOVE_STILL_RUNNING`. Use less than the time limit of your HTTP client." }
         },
         "required": ["connectionId", "path", "newName"]
+      },
+      "FolderMoveError": {
+        "type": "object",
+        "description": "Answer about the move of a folder that runs at this moment.",
+        "properties": {
+          "statusCode": { "type": "integer" },
+          "message": { "type": "string" },
+          "error": { "type": "string" },
+          "code": { "type": "string", "enum": ["MOVE_STILL_RUNNING", "ANOTHER_MOVE_RUNNING"] },
+          "moveId": { "type": "string", "description": "For `GET /documents/moves/{moveId}`. With `ANOTHER_MOVE_RUNNING` it is the other move." }
+        },
+        "required": ["statusCode", "message", "code", "moveId"]
+      },
+      "FolderMove": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "status": { "type": "string", "enum": ["running", "done", "failed"] },
+          "from": { "type": "string", "description": "Old path of the folder, relative to the connection root." },
+          "to": { "type": "string", "description": "New path of the folder, relative to the connection root." },
+          "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "With `done`: the files that are still at the old path. Not there when there is none." },
+          "error": { "type": "object", "description": "With `failed`: what the call would have answered.", "properties": { "statusCode": { "type": "integer" }, "message": { "type": "string" } } },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "finishedAt": { "type": "string", "format": "date-time", "description": "With `done` and `failed`." }
+        },
+        "required": ["id", "status", "from", "to", "createdAt"]
       },
       "DestinationExistsError": {
         "type": "object",
