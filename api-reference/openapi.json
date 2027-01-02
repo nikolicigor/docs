@@ -3,7 +3,7 @@
   "info": {
     "title": "FileFeed API",
     "version": "2026-05-25",
-    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, and notifications. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
+    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
   },
   "servers": [
     { "url": "https://api.sftpsync.io" }
@@ -18,6 +18,10 @@
     { "name": "Documents" },
     { "name": "Files" },
     { "name": "Notifications" },
+    { "name": "Storage Events" },
+    { "name": "Storage Links" },
+    { "name": "Forwarding" },
+    { "name": "Account" },
     { "name": "Clients (deprecated)" }
   ],
   "security": [
@@ -236,12 +240,31 @@
 
     "/webhooks": {
       "get": { "tags": ["Webhooks"], "summary": "List webhooks", "responses": { "200": { "description": "Webhooks", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Webhook" } } } } } } },
-      "post": { "tags": ["Webhooks"], "summary": "Create webhook", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookParams" } } } }, "responses": { "201": { "description": "Webhook created. The response includes the signing `secret` — shown once, never returned again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookResponse" } } } } } }
+      "post": { "tags": ["Webhooks"], "summary": "Create webhook", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookParams" } } } }, "responses": { "201": { "description": "Webhook created. The response includes the signing `secret`. The other webhook reads leave it out; `GET /webhooks/{id}/secret` returns it again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookResponse" } } } } } }
     },
     "/webhooks/{id}": {
       "get": { "tags": ["Webhooks"], "summary": "Get webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
       "patch": { "tags": ["Webhooks"], "summary": "Update webhook", "description": "Pass only the fields to change. `headers` replaces the whole stored set. The stored headers are not sent to a new URL: when the webhook has extra headers, a new `url` needs `headers` in the same request. Send `{}` to remove them.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookParams" } } } }, "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new `url` came without the headers. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
       "delete": { "tags": ["Webhooks"], "summary": "Delete webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Deleted" } } }
+    },
+    "/webhooks/{id}/secret": {
+      "get": {
+        "tags": ["Webhooks"],
+        "summary": "Get the signing secret of a webhook",
+        "operationId": "getWebhookSecret",
+        "description": "The secret that signs the calls of this webhook. Use it to check the `X-FileFeed-Signature` header. The other webhook reads leave it out.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Webhook id." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Signing secret",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "secret": { "type": "string", "description": "HMAC signing secret." } }, "required": ["secret"] } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
     },
     "/webhooks/{id}/test": {
       "post": {
@@ -418,7 +441,7 @@
       "post": { "tags": ["Documents"], "summary": "Create a presigned upload ticket", "description": "Server picks single (one PUT) or multipart (one PUT per part) based on size. A file that is already at the destination is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. A ticket made without `overwrite` also cannot replace a file that takes the name after the ticket. For `mode: \"single\"`, send the PUT with the returned `headers` exactly as they are: they hold `If-None-Match: *`, the URL is signed for it, and storage answers `412 Precondition Failed` to the PUT when the name is taken by then. A PUT that is sent again after a lost answer gets 412 too when the first one arrived, so read the file's metadata before you report a failure. For `mode: \"multipart\"`, `POST /documents/upload-complete` answers 409 in that case.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateUploadTicketParams" } } } }, "responses": { "201": { "description": "Upload ticket", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadTicket" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
     },
     "/documents/upload-complete": {
-      "post": { "tags": ["Documents"], "summary": "Complete a multipart upload", "description": "If the ticket was made without `overwrite` and a file took the name while the parts were uploaded, the call answers 409 with `code: \"DESTINATION_EXISTS\"`. That file is kept and the uploaded parts are discarded: start again with a ticket made with `overwrite: true` to replace it. A 409 without a `code` means that another request changed the name at that moment: the parts are discarded too, start the upload again. For a ticket made without `overwrite` the call may be repeated: when the upload is already complete it answers like the first time and starts no second pipeline run.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompleteUploadParams" } } } }, "responses": { "201": { "description": "Completed object", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadCompleteResult" } } } }, "409": { "description": "A file took the name after the ticket (`code: \"DESTINATION_EXISTS\"`), or another request changed the name while the upload was completed (no `code`). The upload was not completed and its parts were discarded.", "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/DestinationExistsError" }, { "$ref": "#/components/schemas/ErrorResponse" }] }, "example": { "statusCode": 409, "message": "A file appeared at \"archive/report.csv\" after this upload started, so the upload was not completed and its parts were discarded. Start the upload again with overwrite=true to replace that file.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } } } }
+      "post": { "tags": ["Documents"], "summary": "Complete a multipart upload", "description": "If the ticket was made without `overwrite` and a file took the name while the parts were uploaded, the call answers 409 with `code: \"DESTINATION_EXISTS\"`. That file is kept and the uploaded parts are discarded: start again with a ticket made with `overwrite: true` to replace it. A 409 without a `code` means that another request changed the name at that moment: the parts are discarded too, start the upload again. For a ticket made without `overwrite` the call may be repeated: when the upload is already complete it answers like the first time and starts no second pipeline run.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompleteUploadParams" } } } }, "responses": { "201": { "description": "Completed object", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadCompleteResult" } } } }, "409": { "description": "A file took the name after the ticket (`code: \"DESTINATION_EXISTS\"`), or another request changed the name while the upload was completed (no `code`). The upload was not completed and its parts were discarded.", "content": { "application/json": { "schema": { "anyOf": [{ "$ref": "#/components/schemas/DestinationExistsError" }, { "$ref": "#/components/schemas/ErrorResponse" }] }, "example": { "statusCode": 409, "message": "A file appeared at \"archive/report.csv\" after this upload started, so the upload was not completed and its parts were discarded. Start the upload again with overwrite=true to replace that file.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } } } }
     },
     "/documents/upload-abort": {
       "post": { "tags": ["Documents"], "summary": "Abort a multipart upload", "description": "Discards the parts uploaded so far. An upload that is already gone answers `aborted: true` as well.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AbortUploadParams" } } } }, "responses": { "201": { "description": "Aborted", "content": { "application/json": { "schema": { "type": "object", "properties": { "aborted": { "type": "boolean", "enum": [true] } }, "required": ["aborted"] } } } } } }
@@ -427,10 +450,10 @@
       "post": { "tags": ["Documents"], "summary": "Create a folder", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFolderParams" } } } }, "responses": { "201": { "description": "Created folder", "content": { "application/json": { "schema": { "type": "object", "properties": { "created": { "type": "boolean", "enum": [true] }, "path": { "type": "string" } }, "required": ["created", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } }
     },
     "/documents/move": {
-      "post": { "tags": ["Documents"], "summary": "Move a file or folder", "description": "`to` is the full new path, including the name. What is already at `to` is not replaced: a file onto a file, or a folder onto a folder, answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MoveParams" } } } }, "responses": { "201": { "description": "Moved", "content": { "application/json": { "schema": { "type": "object", "properties": { "moved": { "type": "boolean", "enum": [true] }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["moved"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Move a file or folder", "description": "`to` is the full new path, including the name. What is already at `to` is not replaced: a file onto a file, or a folder onto a folder, answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. With `overwrite: true`, a folder that moves into the folder it lies in (`a/b` to `a`) is still refused when it holds a folder of its own name (`a/b/b`): a 409 with no `code`, and nothing was changed. Rename the inner folder first. Such a 409 comes too, with or without `overwrite`, when there is a file and a folder at `a/b`, and the folder holds another file `a/b/b` that would replace the file `a/b`: rename `a/b/b` first. A new path that is too long for the storage answers 400, and nothing is moved: with the storage prefix of the connection, a path has at most 1,024 bytes. For a folder, this holds for each file in it, and the message names the file with the longest path, or the folder when its own new path is too long.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MoveParams" } } } }, "responses": { "201": { "description": "Moved", "content": { "application/json": { "schema": { "type": "object", "properties": { "moved": { "type": "boolean", "enum": [true] }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["moved"] } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": {"description": "Something is already at the destination and the request did not carry `overwrite: true` (`code: \"DESTINATION_EXISTS\"`), or the call is refused for another reason (no `code`, and `message` says which): a folder that moves into the folder it lies in would replace its own files, a path is in a pipeline folder and the request did not carry `force: true`, or your own SFTP server holds something at the destination that cannot be replaced. Nothing was changed.", "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/DestinationExistsError"}, {"$ref": "#/components/schemas/ErrorResponse"}]}, "example": {"statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv"}}}} } }
     },
     "/documents/rename": {
-      "post": { "tags": ["Documents"], "summary": "Rename a file or folder", "description": "A file or folder that already has the new name is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameParams" } } } }, "responses": { "201": { "description": "Renamed", "content": { "application/json": { "schema": { "type": "object", "properties": { "renamed": { "type": "boolean", "enum": [true] }, "path": { "type": "string" }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["renamed", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Rename a file or folder", "description": "A file or folder that already has the new name is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. A new path that is too long for the storage answers 400, and nothing is moved: with the storage prefix of the connection, a path has at most 1,024 bytes. For a folder, this holds for each file in it, and the message names the file with the longest path, or the folder when its own new path is too long.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameParams" } } } }, "responses": { "201": { "description": "Renamed", "content": { "application/json": { "schema": { "type": "object", "properties": { "renamed": { "type": "boolean", "enum": [true] }, "path": { "type": "string" }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["renamed", "path"] } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": {"description": "Something is already at the destination and the request did not carry `overwrite: true` (`code: \"DESTINATION_EXISTS\"`), or the call is refused for another reason (no `code`, and `message` says which): a path is in a pipeline folder and the request did not carry `force: true`, or your own SFTP server holds something at the destination that cannot be replaced. Nothing was changed.", "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/DestinationExistsError"}, {"$ref": "#/components/schemas/ErrorResponse"}]}, "example": {"statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv"}}}} } }
     },
     "/documents/object": {
       "delete": { "tags": ["Documents"], "summary": "Delete a file", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
@@ -445,17 +468,454 @@
       "get": { "tags": ["Files"], "summary": "Get a processed JSON file by name", "description": "Retrieve a processed JSON file's content, located by connection name, file name, and pipeline. Supply offset/limit to page an array file.", "parameters": [ { "name": "clientName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The connection's display name the file belongs to." }, { "name": "fileName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "File name, without extension." }, { "name": "pipelineId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" } }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } } ], "responses": { "200": { "description": "Processed JSON file content", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonFileResponse" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/files/search": {
-      "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search rows across processed files belonging to the given pipeline runs. pipelineRunIds is required; omit searchTerm to return all rows.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }
+      "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search the rows of the original files of the given pipeline runs. pipelineRunIds is required. Without a searchTerm the answer has no results. The search stops at 10 matching rows in each file.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }
     },
     "/notifications/preferences/{clientId}": {
       "get": { "tags": ["Notifications"], "summary": "Get notification preferences", "description": "List a connection's notification preferences, ordered by event type then channel. The path segment is named `clientId` for back-compat — it is the connection id.", "parameters": [ { "name": "clientId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Connection id." } ], "responses": { "200": { "description": "Preferences", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/NotificationPreference" } } } } } } },
       "put": { "tags": ["Notifications"], "summary": "Set notification preferences", "description": "Upsert a connection's preferences, matched on (eventType, channel). An enabled preference requires at least one recipient.", "parameters": [ { "name": "clientId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Connection id." } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SetNotificationPreferencesParams" } } } }, "responses": { "200": { "description": "Updated preferences", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/NotificationPreference" } } } } } } }
+    },
+    "/storage-events/enabled": {
+      "get": {
+        "tags": ["Storage Events"],
+        "summary": "Whether storage events are on",
+        "operationId": "getStorageEventsEnabled",
+        "description": "Whether the log of arrived files is on for the workspace of the API key. This route never answers 404.",
+        "responses": {
+          "200": {
+            "description": "State of the feature",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageEventsEnabled" } } }
+          }
+        }
+      }
+    },
+    "/storage-events": {
+      "get": {
+        "tags": ["Storage Events"],
+        "summary": "List arrived files",
+        "operationId": "listStorageEvents",
+        "description": "The files that arrived in the storage of the workspace, newest first, by SFTP, by email or through FileFeed. A row is kept for 90 days, or until its connection is deleted. To read everything since your last call, send `from` and pass `nextCursor` back as `cursor`, with the same other parameters, until it is null. Answers 404 while storage events are off for the workspace.",
+        "parameters": [
+          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 64 }, "description": "Only files of this connection. An id that is no connection of the workspace gives an empty list, not an error. For a user with the role `client_admin`, an id outside their connections is a 404." },
+          { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected at or after this instant (ISO 8601)." },
+          { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected before this instant (ISO 8601)." },
+          { "name": "q", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 200 }, "description": "Only files whose path, the file name included, contains this text, in any letter case." },
+          { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 } },
+          { "name": "cursor", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 512 }, "description": "`nextCursor` of the previous page, passed back unchanged." }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of arrived files",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageEventList" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/storage-events/subscriptions": {
+      "get": {
+        "tags": ["Storage Events"],
+        "summary": "List upload subscriptions",
+        "operationId": "listStorageEventSubscriptions",
+        "description": "The webhooks that are called with `FILE_UPLOADED` when a file arrives, oldest first. Answers 404 while storage events are off for the workspace.",
+        "responses": {
+          "200": {
+            "description": "Subscriptions",
+            "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/StorageEventSubscription" } } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Storage Events"],
+        "summary": "Subscribe a webhook to uploads",
+        "operationId": "createStorageEventSubscription",
+        "description": "Calls an existing webhook with `FILE_UPLOADED` for each file that arrives in one connection, or in every connection when `connectionId` is left out. A file in the folder of a pipeline gives no `FILE_UPLOADED`. The body of the call is in the guide File arrival webhook. Answers 404 while storage events are off for the workspace.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateStorageEventSubscriptionParams" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created subscription",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageEventSubscription" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "The webhook or the connection does not exist in the workspace, or storage events are off for it.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "409": { "description": "The webhook already has this subscription.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/storage-events/subscriptions/{id}": {
+      "delete": {
+        "tags": ["Storage Events"],
+        "summary": "Remove an upload subscription",
+        "operationId": "deleteStorageEventSubscription",
+        "description": "The webhook itself stays. Answers 404 while storage events are off for the workspace.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Subscription id." }
+        ],
+        "responses": {
+          "204": { "description": "Removed" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/storage-links/enabled": {
+      "get": {
+        "tags": ["Storage Links"],
+        "summary": "Whether storage links are on",
+        "operationId": "getStorageLinksEnabled",
+        "description": "Whether share links and upload links are on for the workspace of the API key. This route never answers 404.",
+        "responses": {
+          "200": {
+            "description": "State of the feature",
+            "content": { "application/json": { "schema": { "type": "object", "properties": { "enabled": { "type": "boolean", "description": "When false the other storage link routes answer 404." } }, "required": ["enabled"] } } }
+          }
+        }
+      }
+    },
+    "/storage-links": {
+      "get": {
+        "tags": ["Storage Links"],
+        "summary": "List storage links",
+        "operationId": "listStorageLinks",
+        "description": "The share links and upload links of the workspace, newest first, at most the newest 1,000. There are no pages. Answers 404 while storage links are off for the workspace.",
+        "parameters": [
+          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Only links of this connection. An id that is no connection of the workspace gives an empty list, not an error." },
+          { "name": "type", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/StorageLinkType" } },
+          { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/StorageLinkStatus" } }
+        ],
+        "responses": {
+          "200": {
+            "description": "Links",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/StorageLink" } } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Storage Links"],
+        "summary": "Create a storage link",
+        "operationId": "createStorageLink",
+        "description": "Creates a public link to the storage of an SFTP connection. `SHARE`: a person with the link downloads a file or a folder. `UPLOAD`: a person with the link uploads files to a folder. `token` and `url` are in this answer only: store them now. An upload link cannot point at the folder of a pipeline, and is refused for a connection that delivers to your own SFTP server. Answers 404 while storage links are off for the workspace.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateStorageLinkParams" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created link, with its `token` and `url`",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreatedStorageLink" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "description": "The connection does not exist in the workspace, or storage links are off for it.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "409": { "description": "Share link: nothing exists at `path`.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
+    "/storage-links/{id}": {
+      "get": {
+        "tags": ["Storage Links"],
+        "summary": "Get a storage link",
+        "operationId": "getStorageLink",
+        "description": "`url` is null here: it is returned only when the link is created.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Link id." }
+        ],
+        "responses": {
+          "200": {
+            "description": "Link",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageLink" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Storage Links"],
+        "summary": "Update a storage link",
+        "operationId": "updateStorageLink",
+        "description": "Changes the expiry, the password or the use limit of a link. Its address stays the same. A field that is left out does not change, and null clears it. Send at least one field. An expired, used up or locked link can work again after this; a revoked one cannot.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Link id." }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateStorageLinkParams" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated link",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageLink" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "The link is revoked and cannot be changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      },
+      "delete": {
+        "tags": ["Storage Links"],
+        "summary": "Revoke a storage link",
+        "operationId": "revokeStorageLink",
+        "description": "The link stops working and stays in the list with the status `revoked`. This cannot be undone. A call for a link that is already revoked answers 204 too.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Link id." }
+        ],
+        "responses": {
+          "204": { "description": "Revoked" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/account": {
+      "get": {
+        "tags": ["Account"],
+        "summary": "Get the account",
+        "operationId": "getAccount",
+        "description": "Who the API key belongs to: the user, the workspace, the plan with its limits, what the workspace uses now, and which optional features are on. Call it first to check a key, or to learn whether a feature is on before you call its routes.",
+        "responses": {
+          "200": {
+            "description": "The caller and the workspace",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Account" } } }
+          },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
     },
     "/webhooks/zapier/pipeline-run-events/subscribe": {
       "post": { "tags": ["Webhooks"], "summary": "Subscribe Zapier to pipeline-run events", "description": "Registers a workspace-level PIPELINE_RUN_EVENT webhook that fires on every run.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "targetUrl": { "type": "string", "format": "uri" } }, "required": ["targetUrl"] } } } }, "responses": { "201": { "description": "Subscription", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ZapierPipelineRunSubscription" } } } } } }
     },
     "/webhooks/zapier/pipeline-run-events/unsubscribe": {
       "delete": { "tags": ["Webhooks"], "summary": "Unsubscribe Zapier from pipeline-run events", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } } } }, "responses": { "200": { "description": "Unsubscribed", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" } }, "required": ["success"] } } } } } }
+    },
+    "/storage-forwarding/enabled": {
+      "get": {
+        "tags": ["Forwarding"],
+        "summary": "Whether forwarding is on",
+        "operationId": "getStorageForwardingEnabled",
+        "description": "Whether storage forwarding is on for the workspace of the API key. This route never answers 404.",
+        "responses": {
+          "200": {
+            "description": "State of the feature",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/StorageForwardingEnabled" } } }
+          }
+        }
+      }
+    },
+    "/storage-forwarding/rules": {
+      "get": {
+        "tags": ["Forwarding"],
+        "summary": "List forwarding rules",
+        "operationId": "listForwardingRules",
+        "description": "The forwarding rules of the workspace, oldest first. Answers 404 while forwarding is off for the workspace.",
+        "parameters": [
+          {
+            "name": "connectionId",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "Only rules of this connection."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Rules",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/ForwardingRule" } } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Forwarding"],
+        "summary": "Create a forwarding rule",
+        "operationId": "createForwardingRule",
+        "description": "Copies the files that arrive in a connection to a destination you own. Files in the folder of a pipeline are left out unless `includePipelineFolders` is true. A file above the size limit of forwarding is not copied: its delivery is `FAILED` with the code `too_large`. Send the block that belongs to `destinationType`: `s3` or `sftp`. Files that arrive after the rule is created are copied. A workspace can have up to 50 rules. Answers 404 while forwarding is off for the workspace.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateForwardingRuleParams" } } }
+        },
+        "responses": {
+          "201": {
+            "description": "Created rule",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForwardingRule" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" },
+          "503": { "$ref": "#/components/responses/ForwardingNotReady" }
+        }
+      }
+    },
+    "/storage-forwarding/rules/{id}": {
+      "get": {
+        "tags": ["Forwarding"],
+        "summary": "Get a forwarding rule",
+        "operationId": "getForwardingRule",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
+        "responses": {
+          "200": {
+            "description": "Rule",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForwardingRule" } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Forwarding"],
+        "summary": "Update a forwarding rule",
+        "operationId": "updateForwardingRule",
+        "description": "Rename a rule, turn it off with `enabled: false`, or change its destination. Files that wait when a rule is turned off, and files that arrive while it is off, are not copied later, also not after it is turned on again. Only what is sent changes. A secret that is left out stays as stored, except when the party it is shown to changes: a new S3 `accessKeyId`, or a new SFTP `host`, `port` or `username`. Then send the secret again in the same request. Without it the answer is 400 and nothing changes. To change the kind of destination, send `destinationType` and the complete block of the new kind.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateForwardingRuleParams" } } }
+        },
+        "responses": {
+          "200": {
+            "description": "Updated rule",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForwardingRule" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ForwardingNotReady" }
+        }
+      },
+      "delete": {
+        "tags": ["Forwarding"],
+        "summary": "Delete a forwarding rule",
+        "operationId": "deleteForwardingRule",
+        "description": "Deletes the rule and its deliveries. Files already copied stay at the destination.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/storage-forwarding/rules/{id}/test": {
+      "post": {
+        "tags": ["Forwarding"],
+        "summary": "Test the destination of a rule",
+        "operationId": "testForwardingRule",
+        "description": "Writes a small test file named `.filefeed-forwarding-test` to the destination and then deletes it. When the credentials may not delete, the test passes and the file stays. A destination that refuses the write is a 200 with `ok: false` and the reason.",
+        "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
+        "responses": {
+          "200": {
+            "description": "Test result",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForwardingTestResult" } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/ForwardingNotReady" }
+        }
+      }
+    },
+    "/storage-forwarding/rules/{id}/deliveries": {
+      "get": {
+        "tags": ["Forwarding"],
+        "summary": "List the deliveries of a rule",
+        "operationId": "listForwardingDeliveries",
+        "description": "One delivery per file the rule handled, newest first.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Rule id." },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/ForwardingDeliveryStatus" }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 }
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "`nextCursor` of the previous page, passed back unchanged."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of deliveries",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/ForwardingDelivery" } },
+                    "nextCursor": {
+                      "type": "string",
+                      "nullable": true,
+                      "description": "Pass as `cursor` for the next page. Null on the last page."
+                    }
+                  },
+                  "required": ["data", "nextCursor"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/storage-forwarding/rules/{id}/deliveries/{deliveryId}/retry": {
+      "post": {
+        "tags": ["Forwarding"],
+        "summary": "Retry a failed delivery",
+        "operationId": "retryForwardingDelivery",
+        "description": "Puts a `FAILED` delivery back in the queue. Answers 409 when the delivery has another status or the rule is disabled.",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Rule id." },
+          {
+            "name": "deliveryId",
+            "in": "path",
+            "required": true,
+            "schema": { "type": "string" },
+            "description": "Delivery id."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The delivery, pending again",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ForwardingDelivery" } } }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/Conflict" }
+        }
+      }
     }
   },
   "components": {
@@ -467,9 +927,10 @@
       }
     },
     "responses": {
+      "ForwardingNotReady": { "description": "Forwarding cannot store or read the secret of a destination right now. Nothing was changed. Try again later.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "BadRequest": { "description": "Bad request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "NotFound": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
-      "Forbidden": { "description": "Forbidden — e.g. a protected pipeline folder without admin + force.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "Forbidden": { "description": "Forbidden — e.g. the role of the caller may not use this route, or a protected pipeline folder without admin + force.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "Conflict": { "description": "Conflict — e.g. the target already exists.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "DestinationExists": { "description": "Something is already at the destination and the request did not carry `overwrite: true`. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DestinationExistsError" }, "example": { "statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } }
     },
@@ -668,7 +1129,7 @@
           "sftpPrivateKey": { "type": "string" },
           "sftpPassphrase": { "type": "string" },
           "useHostedSFTP": { "type": "boolean" },
-          "awsUserName": { "type": "string" },
+          "awsUserName": { "type": "string", "deprecated": true, "description": "Do not send it. `POST /connections` ignores it: FileFeed makes the SFTP username from the connection name and the workspace name. Read `awsUserName` of the answer." },
           "awsPublicKey": { "type": "string" },
           "awsPassword": { "type": "string" },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
@@ -815,14 +1276,14 @@
 
       "Webhook": {
         "type": "object",
-        "description": "Webhook read shape. The signing `secret` is NOT returned on reads — it is shown only once on the create response (see CreateWebhookResponse).",
+        "description": "Webhook read shape. The signing `secret` is not in it: the create response holds it (see CreateWebhookResponse), and `GET /webhooks/{id}/secret` returns it again.",
         "properties": {
           "id": { "type": "string" },
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
           "eventType": { "type": "string", "description": "Defaults to GENERAL. Set server-side; not accepted on create/update." },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "headers": { "type": "object", "nullable": true, "additionalProperties": { "type": "string" }, "description": "The extra headers of each call, with their values. Unlike the signing `secret` they are in every read, so everyone who can list the webhooks of the workspace can read a key that you put here." },
           "isActive": { "type": "boolean" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
@@ -830,10 +1291,10 @@
         "required": ["id", "name", "url", "eventType", "isActive", "createdAt", "updatedAt"]
       },
       "CreateWebhookResponse": {
-        "description": "Returned by `POST /webhooks` only. Identical to Webhook plus the generated signing `secret`, which is shown once here and never again.",
+        "description": "Returned by `POST /webhooks` only. Identical to Webhook plus the generated signing `secret`. Later, `GET /webhooks/{id}/secret` returns it.",
         "allOf": [
           { "$ref": "#/components/schemas/Webhook" },
-          { "type": "object", "properties": { "secret": { "type": "string", "description": "HMAC signing secret. Store it now — it is never returned again." } }, "required": ["secret"] }
+          { "type": "object", "properties": { "secret": { "type": "string", "description": "HMAC signing secret. `GET /webhooks/{id}/secret` returns it again." } }, "required": ["secret"] }
         ]
       },
       "CreateWebhookParams": {
@@ -843,7 +1304,7 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Extra headers of each call, for example a key for your endpoint. Reads return them with their values. These are dropped without an error: `Authorization`, `Cookie`, `Set-Cookie`, `Host`, `Connection`, `Upgrade`, `Transfer-Encoding`, `Proxy-Authorization`, `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Real-IP`." },
           "isActive": { "type": "boolean" }
         },
         "required": ["name", "url"]
@@ -1059,7 +1520,7 @@
           "size": { "type": "integer" },
           "contentType": { "type": "string" },
           "lastModified": { "type": "string", "format": "date-time" },
-          "etag": { "type": "string" }
+          "etag": { "type": "string", "description": "ETag of the stored file in its double quotes, as in an HTTP `ETag` header. The `etag` of a storage event is the same value without the quotes.", "example": "\"9b2cf535f27731c974343645a3985328\"" }
         },
         "required": ["path", "name", "size"]
       },
@@ -1132,7 +1593,7 @@
         "properties": {
           "path": { "type": "string" },
           "size": { "type": "integer" },
-          "etag": { "type": "string" }
+          "etag": { "type": "string", "description": "ETag of the stored file in its double quotes, as in `GET /documents/metadata`." }
         },
         "required": ["path", "size"]
       },
@@ -1237,9 +1698,9 @@
         "type": "object",
         "properties": {
           "pipelineRunIds": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-          "searchTerm": { "type": "string", "description": "Omit to return all rows from the given runs." },
-          "fieldName": { "type": "string" },
-          "exactMatch": { "type": "boolean" },
+          "searchTerm": { "type": "string", "description": "At least 2 characters. Without it the answer has no results; read all rows of a run with `GET /files/pipeline-runs/{id}`." },
+          "fieldName": { "type": "string", "description": "Search only this field and the values below it. Use the name in the original file, before the mapping of the pipeline. A path searches one of them: `address.city`, and `lines.sku` for a field of each object in a list." },
+          "exactMatch": { "type": "boolean", "description": "The whole value must be equal to the term. In a list of plain values, one of the values can match." },
           "caseSensitive": { "type": "boolean" },
           "offset": { "type": "integer" },
           "limit": { "type": "integer", "description": "1–1000." }
@@ -1254,18 +1715,27 @@
           "pipelineName": { "type": "string" },
           "clientName": { "type": "string" },
           "rowIndex": { "type": "integer" },
-          "rowData": { "type": "object", "additionalProperties": true },
-          "matchingFields": { "type": "array", "items": { "type": "string" } },
+          "rowData": { "type": "object", "additionalProperties": true, "description": "The values that match, by the names in `matchingFields`. A list of plain values comes whole. A field of the objects in a list has the list of its values that match. A row with hundreds of matches below its fields gives the first ones." },
+          "matchingFields": { "type": "array", "items": { "type": "string" }, "description": "The fields where the term was found, by their names in the original file. A value below a field has its path as its name: `address.city`, and `lines.sku` for a field of the objects in a list." },
           "processedAt": { "type": "string", "format": "date-time" }
         },
         "required": ["pipelineRunId", "filename", "rowIndex", "rowData", "matchingFields", "processedAt"]
+      },
+      "FileNotSearched": {
+        "type": "object",
+        "properties": {
+          "pipelineRunId": { "type": "string" },
+          "filename": { "type": "string" },
+          "reason": { "type": "string", "enum": ["FILE_NOT_FOUND", "FILE_TOO_LARGE", "FILE_UNREADABLE"], "description": "FILE_NOT_FOUND: the file is no longer in storage, also when a newer file with the same name replaced it. FILE_TOO_LARGE: it is above the size that the search reads. FILE_UNREADABLE: it could not be read to its end." }
+        },
+        "required": ["pipelineRunId", "filename", "reason"]
       },
       "SearchResults": {
         "type": "object",
         "properties": {
           "results": { "type": "array", "items": { "$ref": "#/components/schemas/SearchResultItem" } },
-          "pagination": { "type": "object", "properties": { "total": { "type": "integer" }, "offset": { "type": "integer" }, "limit": { "type": "integer" }, "returned": { "type": "integer" } } },
-          "metadata": { "type": "object", "properties": { "searchTerm": { "type": "string" }, "caseSensitive": { "type": "boolean" }, "searchDurationMs": { "type": "integer" }, "filesSearched": { "type": "integer" } } }
+          "pagination": { "type": "object", "properties": { "total": { "type": "integer", "description": "The matches found, with at most 10 from each file." }, "offset": { "type": "integer" }, "limit": { "type": "integer" }, "returned": { "type": "integer" } } },
+          "metadata": { "type": "object", "properties": { "searchTerm": { "type": "string" }, "caseSensitive": { "type": "boolean" }, "searchDurationMs": { "type": "integer" }, "filesSearched": { "type": "integer", "description": "How many files were searched." }, "filesNotSearched": { "type": "array", "description": "The files that could not be searched. For these, no result does not mean no match.", "items": { "$ref": "#/components/schemas/FileNotSearched" } } } }
         },
         "required": ["results", "pagination", "metadata"]
       },
@@ -1303,6 +1773,290 @@
         },
         "required": ["preferences"]
       },
+      "Account": {
+        "type": "object",
+        "properties": {
+          "user": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "email": { "type": "string", "format": "email" },
+              "name": { "type": "string", "nullable": true },
+              "role": { "type": "string", "description": "For example `admin`, `owner`, `member` or `client_admin`.", "example": "admin" }
+            },
+            "required": ["id", "email", "name", "role"]
+          },
+          "workspace": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string" },
+              "name": { "type": "string" },
+              "subdomain": { "type": "string", "description": "First part of the dashboard address.", "example": "acme" },
+              "isVerified": { "type": "boolean" },
+              "apiVersion": {
+                "type": "string",
+                "description": "API version for a request with no `FileFeed-Version` header.",
+                "example": "2026-05-25"
+              }
+            },
+            "required": ["id", "name", "subdomain", "isVerified", "apiVersion"]
+          },
+          "plan": {
+            "type": "object",
+            "properties": {
+              "id": { "type": "string", "nullable": true, "description": "Null on the Free plan." },
+              "name": { "type": "string", "description": "`Free` when the workspace has no paid plan.", "example": "Free" },
+              "status": {
+                "type": "string",
+                "nullable": true,
+                "description": "Status of the subscription, for example `free`, `active`, `trialing`, `past_due` or `canceled`.",
+                "example": "active"
+              },
+              "limits": { "$ref": "#/components/schemas/AccountPlanLimits" }
+            },
+            "required": ["id", "name", "status", "limits"]
+          },
+          "usage": { "$ref": "#/components/schemas/AccountUsage" },
+          "limitsEnforced": {
+            "type": "boolean",
+            "description": "When true, a `POST /connections` above `plan.limits.connections` and an upload through `/documents` above `plan.limits.storageBytes` are refused with `code: \"PLAN_LIMIT_REACHED\"`. The limits for pipelines, schemas and webhooks do not depend on this field: a create above them answers 400."
+          },
+          "features": { "$ref": "#/components/schemas/AccountFeatures" }
+        },
+        "required": ["user", "workspace", "plan", "usage", "limitsEnforced", "features"]
+      },
+      "AccountPlanLimits": {
+        "type": "object",
+        "description": "Limits of the plan. Null: no limit is set for the workspace. With null in `connections` or `storageBytes`, `POST /connections` and uploads are not refused. With null in `pipelines`, `schemas` or `webhooks` a create is refused.",
+        "properties": {
+          "connections": { "type": "integer", "nullable": true },
+          "storageBytes": { "type": "integer", "format": "int64", "nullable": true, "example": 1073741824 },
+          "pipelines": { "type": "integer", "nullable": true },
+          "schemas": { "type": "integer", "nullable": true },
+          "webhooks": { "type": "integer", "nullable": true },
+          "monthlyRuns": { "type": "integer", "nullable": true, "description": "Pipeline runs in a calendar month." }
+        },
+        "required": ["connections", "storageBytes", "pipelines", "schemas", "webhooks", "monthlyRuns"]
+      },
+      "AccountUsage": {
+        "type": "object",
+        "description": "What the workspace uses now, in the units of `plan.limits`. The three storage fields are left out until the storage of the workspace was measured.",
+        "properties": {
+          "connections": { "type": "integer" },
+          "pipelines": { "type": "integer" },
+          "schemas": { "type": "integer" },
+          "webhooks": { "type": "integer" },
+          "monthlyRuns": { "type": "integer", "description": "Pipeline runs since the first day of this month." },
+          "storageBytes": {
+            "type": "integer",
+            "format": "int64",
+            "description": "Stored bytes at the time of `storageMeasuredAt`. Not a live value.",
+            "example": 734003200
+          },
+          "storageMeasuredAt": { "type": "string", "format": "date-time" },
+          "storageMeasurementTruncated": {
+            "type": "boolean",
+            "description": "True when the measurement stopped at its cap. `storageBytes` is then less than what is stored."
+          }
+        },
+        "required": ["connections", "pipelines", "schemas", "webhooks", "monthlyRuns"]
+      },
+      "AccountFeatures": {
+        "type": "object",
+        "description": "Optional features, as they are switched for this workspace now.",
+        "properties": {
+          "shareLinks": { "type": "boolean", "description": "Share links and upload links (`/storage-links`)." },
+          "activityLog": { "type": "boolean", "description": "The log of arrived files and the `FILE_UPLOADED` webhook (`/storage-events`)." },
+          "forwarding": { "type": "boolean", "description": "Forwarding rules (`/storage-forwarding`)." },
+          "emailInbox": { "type": "boolean", "description": "An email connection keeps attachments as files with no pipeline." },
+          "sshKeys": { "type": "boolean", "description": "A hosted SFTP login can sign in with an SSH key." },
+          "teamMembers": { "type": "boolean", "description": "Invites for teammates." }
+        },
+        "required": ["shareLinks", "activityLog", "forwarding", "emailInbox", "sshKeys", "teamMembers"]
+      },
+
+      "StorageEventsEnabled": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean", "description": "Storage events are on for the workspace. When false the other storage event routes answer 404." },
+          "sweeperEnabled": { "type": "boolean", "description": "File arrivals are being detected." }
+        },
+        "required": ["enabled", "sweeperEnabled"]
+      },
+      "StorageEvent": {
+        "type": "object",
+        "description": "One file that arrived.",
+        "properties": {
+          "id": { "type": "string", "description": "Also `data.id` of the `FILE_UPLOADED` webhook." },
+          "connectionId": { "type": "string" },
+          "connectionName": { "type": "string", "nullable": true, "description": "Name of the connection now." },
+          "path": { "type": "string", "description": "Path relative to the root of the connection.", "example": "inbox/2026-12/report.csv" },
+          "filename": { "type": "string", "example": "report.csv" },
+          "size": { "type": "integer", "format": "int64", "description": "Size in bytes.", "example": 48213 },
+          "etag": { "type": "string", "description": "ETag of the stored file, without quotes.", "example": "9b2cf535f27731c974343645a3985328" },
+          "lastModified": { "type": "string", "format": "date-time", "description": "When the file was written to storage." },
+          "detectedAt": { "type": "string", "format": "date-time", "description": "When FileFeed saw the file. `from` and `to` filter on this." },
+          "inPipelineFolder": { "type": "boolean", "description": "The file is in the folder of a pipeline. Such a file gives no `FILE_UPLOADED`." }
+        },
+        "required": ["id", "connectionId", "connectionName", "path", "filename", "size", "etag", "lastModified", "detectedAt", "inPipelineFolder"]
+      },
+      "StorageEventList": {
+        "type": "object",
+        "properties": {
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/StorageEvent" } },
+          "nextCursor": { "type": "string", "nullable": true, "description": "Pass as `cursor` for the next page. Null on the last page." }
+        },
+        "required": ["data", "nextCursor"]
+      },
+      "StorageEventSubscription": {
+        "type": "object",
+        "description": "A webhook that is called with `FILE_UPLOADED`.",
+        "properties": {
+          "id": { "type": "string" },
+          "webhookId": { "type": "string" },
+          "webhookName": { "type": "string", "nullable": true },
+          "connectionId": { "type": "string", "nullable": true, "description": "Null: every connection of the workspace." },
+          "connectionName": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "webhookId", "webhookName", "connectionId", "connectionName", "createdAt"]
+      },
+      "CreateStorageEventSubscriptionParams": {
+        "type": "object",
+        "properties": {
+          "webhookId": { "type": "string", "maxLength": 64, "description": "A webhook of the workspace." },
+          "connectionId": {
+            "type": "string",
+            "nullable": true,
+            "maxLength": 64,
+            "description": "An SFTP or email connection of the workspace. Null or left out: every connection, those made later included."
+          }
+        },
+        "required": ["webhookId"]
+      },
+
+      "StorageLinkType": { "type": "string", "enum": ["SHARE", "UPLOAD"], "description": "`SHARE`: download. `UPLOAD`: upload." },
+      "StorageLinkStatus": {
+        "type": "string",
+        "enum": ["active", "expired", "revoked", "exhausted", "locked"],
+        "description": "`exhausted`: `maxUses` is reached. `locked`: 10 wrong passwords; a new password unlocks it."
+      },
+      "StorageLink": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/StorageLinkType" },
+          "connectionId": { "type": "string" },
+          "connectionName": { "type": "string" },
+          "path": { "type": "string", "description": "Path relative to the root of the connection. Empty: the root.", "example": "reports/2026-12.csv" },
+          "isFolder": { "type": "boolean" },
+          "name": { "type": "string", "nullable": true },
+          "tokenPrefix": { "type": "string", "description": "First 6 characters of the token, to recognize the link." },
+          "url": { "type": "string", "nullable": true, "description": "Address of the link. Set only in the answer that creates it, null everywhere else." },
+          "hasPassword": { "type": "boolean" },
+          "expiresAt": { "type": "string", "format": "date-time", "nullable": true, "description": "Null: the link never expires." },
+          "maxUses": { "type": "integer", "nullable": true, "description": "Null: no limit." },
+          "useCount": { "type": "integer" },
+          "maxFileSizeBytes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "description": "Largest file an upload link accepts. Null for a share link."
+          },
+          "status": { "$ref": "#/components/schemas/StorageLinkStatus" },
+          "lastUsedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "type",
+          "connectionId",
+          "connectionName",
+          "path",
+          "isFolder",
+          "name",
+          "tokenPrefix",
+          "url",
+          "hasPassword",
+          "expiresAt",
+          "maxUses",
+          "useCount",
+          "maxFileSizeBytes",
+          "status",
+          "lastUsedAt",
+          "createdAt"
+        ]
+      },
+      "CreatedStorageLink": {
+        "description": "Returned by `POST /storage-links` only: the link plus its `token`.",
+        "allOf": [
+          { "$ref": "#/components/schemas/StorageLink" },
+          { "type": "object", "properties": { "token": { "type": "string", "description": "The secret part of the address. Returned only here." } }, "required": ["token"] }
+        ]
+      },
+      "CreateStorageLinkParams": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "description": "An SFTP connection of the workspace." },
+          "type": { "$ref": "#/components/schemas/StorageLinkType" },
+          "path": {
+            "type": "string",
+            "maxLength": 1024,
+            "description": "Path relative to the root of the connection. Empty or left out: the root. `SHARE`: an existing file or folder. `UPLOAD`: a folder; it is created when it does not exist.",
+            "example": "reports/2026-12.csv"
+          },
+          "name": { "type": "string", "nullable": true, "maxLength": 200, "description": "Label in the dashboard and on the public page." },
+          "password": { "type": "string", "nullable": true, "minLength": 8, "description": "Optional. 8 characters or more, at most 72 bytes." },
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "In the future and at most 365 days ahead. Left out: 30 days from now. Null: never."
+          },
+          "maxUses": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "`SHARE`: number of downloads. `UPLOAD`: number of uploads. Null or left out: no limit."
+          },
+          "maxFileSizeBytes": {
+            "type": "integer",
+            "format": "int64",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 5368709120,
+            "description": "`UPLOAD` only. Largest file the link accepts. Left out: 1 GiB. A share link with this field is refused with 400."
+          }
+        },
+        "required": ["connectionId", "type"]
+      },
+      "UpdateStorageLinkParams": {
+        "type": "object",
+        "description": "A field that is left out does not change, and null clears it.",
+        "properties": {
+          "expiresAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "In the future and at most 365 days ahead. Null: never."
+          },
+          "password": {
+            "type": "string",
+            "nullable": true,
+            "minLength": 8,
+            "description": "8 characters or more, at most 72 bytes. Null: no password. A new or removed password also unlocks a `locked` link."
+          },
+          "maxUses": {
+            "type": "integer",
+            "nullable": true,
+            "minimum": 1,
+            "maximum": 1000000,
+            "description": "Counted from the start of the link, so it cannot be below `useCount`. Null: no limit."
+          }
+        }
+      },
+
       "ZapierPipelineRunSubscription": {
         "type": "object",
         "properties": {
@@ -1310,6 +2064,247 @@
           "targetUrl": { "type": "string", "format": "uri" }
         },
         "required": ["id", "targetUrl"]
+      },
+
+      "ForwardingDestinationType": {
+        "type": "string",
+        "enum": ["S3", "SFTP"],
+        "description": "`S3`: an Amazon S3 bucket. `SFTP`: an SFTP server."
+      },
+      "ForwardingDeliveryStatus": { "type": "string", "enum": ["PENDING", "IN_PROGRESS", "SUCCEEDED", "FAILED", "SKIPPED"] },
+      "StorageForwardingEnabled": {
+        "type": "object",
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "description": "Forwarding is on for the workspace. When false the other forwarding routes answer 404."
+          },
+          "canManage": { "type": "boolean", "description": "`enabled`, and the caller may use the other forwarding routes." },
+          "workerEnabled": { "type": "boolean", "description": "Copies are running." },
+          "configured": { "type": "boolean", "description": "Destinations can be stored." },
+          "storageEventsEnabled": { "type": "boolean", "description": "File arrivals are recorded for the workspace." },
+          "sweeperEnabled": { "type": "boolean", "description": "File arrivals are being detected." }
+        },
+        "required": ["enabled", "canManage", "workerEnabled", "configured", "storageEventsEnabled", "sweeperEnabled"]
+      },
+      "ForwardingS3Destination": {
+        "type": "object",
+        "nullable": true,
+        "description": "An Amazon S3 destination as returned. The secret access key is never part of it.",
+        "properties": {
+          "bucket": { "type": "string" },
+          "region": { "type": "string" },
+          "prefix": { "type": "string", "description": "Empty for the root of the bucket, else a prefix that ends in `/`." },
+          "accessKeyId": { "type": "string" },
+          "hasSecretAccessKey": { "type": "boolean", "description": "A secret access key is stored." }
+        },
+        "required": ["bucket", "region", "prefix", "accessKeyId", "hasSecretAccessKey"]
+      },
+      "ForwardingSftpDestination": {
+        "type": "object",
+        "nullable": true,
+        "description": "An SFTP destination as returned. Password, private key and passphrase are never part of it.",
+        "properties": {
+          "host": { "type": "string" },
+          "port": { "type": "integer" },
+          "username": { "type": "string" },
+          "remoteDir": { "type": "string" },
+          "hasPassword": { "type": "boolean" },
+          "hasPrivateKey": { "type": "boolean" },
+          "hasPassphrase": { "type": "boolean" }
+        },
+        "required": ["host", "port", "username", "remoteDir", "hasPassword", "hasPrivateKey", "hasPassphrase"]
+      },
+      "ForwardingRule": {
+        "type": "object",
+        "description": "A forwarding rule. Of `s3` and `sftp` the one of `destinationType` is an object and the other is null.",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "connectionId": { "type": "string", "description": "The connection whose files are copied." },
+          "connectionName": { "type": "string", "nullable": true },
+          "enabled": { "type": "boolean" },
+          "pathPrefix": { "type": "string", "nullable": true, "description": "Null: every path." },
+          "includePipelineFolders": { "type": "boolean" },
+          "destinationType": { "$ref": "#/components/schemas/ForwardingDestinationType" },
+          "s3": { "$ref": "#/components/schemas/ForwardingS3Destination" },
+          "sftp": { "$ref": "#/components/schemas/ForwardingSftpDestination" },
+          "forwardFrom": {
+            "type": "string",
+            "format": "date-time",
+            "description": "Files that arrived before this instant are not copied. It is the time when the rule was created, or was last turned on again."
+          },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "name",
+          "connectionId",
+          "connectionName",
+          "enabled",
+          "pathPrefix",
+          "includePipelineFolders",
+          "destinationType",
+          "s3",
+          "sftp",
+          "forwardFrom",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "ForwardingS3Input": {
+        "type": "object",
+        "properties": {
+          "bucket": { "type": "string", "example": "acme-data-lake" },
+          "region": { "type": "string", "example": "eu-central-1" },
+          "prefix": {
+            "type": "string",
+            "description": "Optional. Files are written under this folder in the bucket.",
+            "example": "filefeed/payroll"
+          },
+          "accessKeyId": {
+            "type": "string",
+            "description": "Access key ID of an IAM user that may write (`s3:PutObject`) to the bucket and prefix."
+          },
+          "secretAccessKey": { "type": "string", "description": "Write-only. Never returned." }
+        },
+        "required": ["bucket", "region", "accessKeyId", "secretAccessKey"]
+      },
+      "ForwardingSftpInput": {
+        "type": "object",
+        "properties": {
+          "host": {
+            "type": "string",
+            "description": "DNS name or IP address, without scheme, port or path.",
+            "example": "sftp.acme.example"
+          },
+          "port": { "type": "integer", "minimum": 1, "maximum": 65535, "default": 22 },
+          "username": { "type": "string" },
+          "password": { "type": "string", "description": "Write-only. Send either `password` or `privateKey`." },
+          "privateKey": { "type": "string", "description": "Write-only. PEM or OpenSSH private key." },
+          "passphrase": { "type": "string", "description": "Write-only. Passphrase of `privateKey`." },
+          "remoteDir": { "type": "string", "description": "Optional. Files are written under this folder.", "default": "/" }
+        },
+        "required": ["host", "username"]
+      },
+      "CreateForwardingRuleParams": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 100 },
+          "connectionId": {"type": "string", "description": "A FileFeed-hosted SFTP connection or an email connection of the workspace."},
+          "destinationType": { "$ref": "#/components/schemas/ForwardingDestinationType" },
+          "s3": { "allOf": [{"$ref": "#/components/schemas/ForwardingS3Input"}], "description": "Required for `S3`." },
+          "sftp": { "allOf": [{"$ref": "#/components/schemas/ForwardingSftpInput"}], "description": "Required for `SFTP`." },
+          "pathPrefix": {
+            "type": "string",
+            "nullable": true,
+            "description": "Copy only paths that start with this. Null or left out: every path.",
+            "example": "inbox/"
+          },
+          "includePipelineFolders": { "type": "boolean", "description": "Also copy the input files in pipeline folders.", "default": false },
+          "enabled": { "type": "boolean", "default": true }
+        },
+        "required": ["name", "connectionId", "destinationType"]
+      },
+      "UpdateForwardingRuleParams": {
+        "type": "object",
+        "description": "Only what is sent changes.",
+        "properties": {
+          "name": { "type": "string", "maxLength": 100 },
+          "destinationType": { "$ref": "#/components/schemas/ForwardingDestinationType" },
+          "s3": {
+            "type": "object",
+            "properties": {
+              "bucket": { "type": "string", "example": "acme-data-lake" },
+              "region": { "type": "string", "example": "eu-central-1" },
+              "prefix": {
+                "type": "string",
+                "description": "Optional. Files are written under this folder in the bucket.",
+                "example": "filefeed/payroll"
+              },
+              "accessKeyId": {
+                "type": "string",
+                "description": "Access key ID of an IAM user that may write (`s3:PutObject`) to the bucket and prefix."
+              },
+              "secretAccessKey": { "type": "string", "description": "Write-only. Leave out to keep the stored one." }
+            }
+          },
+          "sftp": {
+            "type": "object",
+            "properties": {
+              "host": {
+                "type": "string",
+                "description": "DNS name or IP address, without scheme, port or path.",
+                "example": "sftp.acme.example"
+              },
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "username": { "type": "string" },
+              "password": { "type": "string", "description": "Write-only. Leave out to keep the stored one." },
+              "privateKey": { "type": "string", "description": "Write-only. Leave out to keep the stored one." },
+              "passphrase": { "type": "string", "description": "Write-only. Leave out to keep the stored one." },
+              "remoteDir": { "type": "string", "description": "Optional. Files are written under this folder." }
+            }
+          },
+          "pathPrefix": { "type": "string", "nullable": true, "description": "Null clears the filter." },
+          "includePipelineFolders": { "type": "boolean" },
+          "enabled": { "type": "boolean" }
+        }
+      },
+      "ForwardingTestResult": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "code": {
+            "type": "string",
+            "nullable": true,
+            "description": "Fixed code of the reason when `ok` is false, for example `destination_auth_failed`."
+          },
+          "message": { "type": "string", "nullable": true, "description": "The sentence for that code." },
+          "durationMs": { "type": "integer" }
+        },
+        "required": ["ok", "code", "message", "durationMs"]
+      },
+      "ForwardingDelivery": {
+        "type": "object",
+        "description": "One copy of one file for one rule.",
+        "properties": {
+          "id": { "type": "string" },
+          "ruleId": { "type": "string" },
+          "storageEventId": { "type": "string", "description": "The arrived file this delivery is for." },
+          "path": {"type": "string", "description": "Path relative to the root of the connection.", "example": "inbox/report.csv"},
+          "filename": { "type": "string", "example": "report.csv" },
+          "size": { "type": "integer", "description": "Size in bytes." },
+          "status": { "$ref": "#/components/schemas/ForwardingDeliveryStatus" },
+          "attempts": { "type": "integer", "description": "Attempts started so far." },
+          "nextAttemptAt": {
+            "type": "string",
+            "format": "date-time",
+            "nullable": true,
+            "description": "When the next attempt is due. Null once the delivery is finished."
+          },
+          "lastAttemptAt": { "type": "string", "format": "date-time", "nullable": true },
+          "lastErrorCode": { "type": "string", "nullable": true, "description": "Fixed code of the last failure." },
+          "lastError": { "type": "string", "nullable": true, "description": "The sentence for that code." },
+          "completedAt": { "type": "string", "format": "date-time", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "ruleId",
+          "storageEventId",
+          "path",
+          "filename",
+          "size",
+          "status",
+          "attempts",
+          "nextAttemptAt",
+          "lastAttemptAt",
+          "lastErrorCode",
+          "lastError",
+          "completedAt",
+          "createdAt"
+        ]
       }
     }
   }
