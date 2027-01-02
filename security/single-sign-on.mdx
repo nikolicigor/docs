@@ -244,14 +244,17 @@ take them off the list, remove them on the **Team** page too.
 
 ### The confirmed email address
 
-- FileFeed reads `email` and `email_verified` from the ID token. When one of them
-  is missing there, it asks the userinfo endpoint of your provider. A claim in
-  the ID token always wins.
+- When the ID token has `email`, FileFeed uses that address and the
+  `email_verified` next to it. When only `email_verified` is missing, FileFeed
+  asks the userinfo endpoint of your provider for it.
+- When the ID token has no `email`, both values come from the userinfo endpoint,
+  and an `email_verified` in the ID token does not count.
 - `email_verified` must be `true`, as a boolean or as the text `"true"`. Any
   other value is refused.
 - When neither place has the claim, the sign-in is refused. The one exception is
   Microsoft Entra ID, which has no such claim: for an issuer of one tenant
-  FileFeed accepts a sign-in without it.
+  FileFeed accepts a sign-in without it, and asks the userinfo endpoint only for
+  a missing address.
 - The userinfo endpoint must name the same person (`sub`) as the ID token and
   answer with plain JSON. A signed or encrypted answer is not supported. When it
   names another email address than the ID token, its `email_verified` does not
