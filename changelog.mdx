@@ -245,6 +245,13 @@ These shipped within `2026-05-25` and are backwards compatible:
   `POST /documents/move` and `POST /documents/rename` answered `500` and the
   rename of a pipeline `502`, and a folder could be copied in part. Now nothing
   is copied, and the message says which path is too long.
+- **Other requests with a path that is too long answer 400 or 404.** The limit
+  is the same 1,024 bytes. `POST /documents/upload-url`,
+  `POST /documents/upload-complete` and `POST /documents/folders` now answer
+  `400` with the limit. Metadata, a download link, the delete of a file, and the
+  source of a move or a rename answer `404`, because no file can have such a
+  path. Before, these requests answered `500`, and a ticket with
+  `overwrite: true` was made for an upload that the storage then refused.
 - **A feature that is off says so.** A route of a feature that is off for your
   workspace (storage links, storage events, forwarding) still answers `404`
   with the same `message`. The body now has `code: "FEATURE_OFF"` too, so you
