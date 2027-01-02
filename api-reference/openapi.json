@@ -1301,7 +1301,7 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "eventType": { "type": "string", "description": "Set server-side; not accepted on create/update. `GENERAL`, `PIPELINE_RUN_FINISHED` for a subscription to finished runs, or `PIPELINE_RUN_EVENT` for a Zapier subscription." },
+          "eventType": { "type": "string", "description": "Set server-side; not accepted on create/update. `GENERAL`, `PIPELINE_RUN_FINISHED` for a subscription to finished runs, or `PIPELINE_RUN_EVENT` for a subscription made with `/webhooks/zapier/pipeline-run-events/subscribe`." },
           "headers": { "type": "object", "nullable": true, "additionalProperties": { "type": "string" }, "description": "The extra headers of each call, with their values. Unlike the signing `secret` they are in every read, so everyone who can list the webhooks of the workspace can read a key that you put here." },
           "isActive": { "type": "boolean" },
           "createdAt": { "type": "string", "format": "date-time" },
