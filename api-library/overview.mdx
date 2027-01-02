@@ -336,8 +336,8 @@ For endpoint details and payload schemas, see the API Reference.
     `code: "DESTINATION_EXISTS"`; that file is kept and the uploaded parts are
     discarded. To replace the file, ask for a new ticket with
     `overwrite: true`. A `409` without a `code` means that another request
-    changed the name at that moment: the parts are discarded too, start the
-    upload again. You may call `completeUpload` again for such a ticket: when
+    changed the name at that moment, or that this upload was finished or
+    discarded before and its file is not at the name: start the upload again. You may call `completeUpload` again for such a ticket: when
     the upload is already complete it resolves like the first time and starts
     no second pipeline run.
 
