@@ -211,8 +211,9 @@ assistant uses `webhooks_test`.
 <Warning>
 **A workflow can start itself.** When a workflow starts on `FILE_UPLOADED` and
 uploads a file to the same connection, it gets a call for its own file and runs
-again. Upload to a connection that the notification does not cover or into the
-folder of a pipeline, or skip your own files by `data.path`.
+again. Skip your own files by `data.path`, or upload to a connection that the
+notification does not cover. A notification for **All connections** covers each
+of them.
 </Warning>
 
 <Warning>

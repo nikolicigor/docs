@@ -1129,7 +1129,7 @@
           "sftpPrivateKey": { "type": "string" },
           "sftpPassphrase": { "type": "string" },
           "useHostedSFTP": { "type": "boolean" },
-          "awsUserName": { "type": "string", "deprecated": true, "description": "Ignored. FileFeed makes the SFTP username from the connection name and the workspace name. Read `awsUserName` of the answer." },
+          "awsUserName": { "type": "string", "deprecated": true, "description": "Do not send it. `POST /connections` ignores it: FileFeed makes the SFTP username from the connection name and the workspace name. Read `awsUserName` of the answer." },
           "awsPublicKey": { "type": "string" },
           "awsPassword": { "type": "string" },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
