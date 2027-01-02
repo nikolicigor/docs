@@ -278,9 +278,10 @@ on the server under the `.partial` name. The next run sends the file again
 under its real name. It removes the part only when the local file did not
 change in between.
 
-A part that stays shows as an arrival, so skip names that end in `.partial` in
-the code that receives the webhook. To remove the parts that stay, run this
-when no upload runs:
+A part that stays is not an arrival: it gets no row in Activity and no webhook
+call. The complete file gets both under its own name. The same is true for
+WinSCP, which uses names that end in `.filepart`. To remove the parts that
+stay, run this when no upload runs:
 
 ```bash
 rclone delete filefeed:exports --include "*.partial"
