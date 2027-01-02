@@ -60,6 +60,11 @@ The "Connection" rename.
   list of the values that match. `fieldName` takes a path too, and `exactMatch`
   finds one value of a list such as `["red", "blue"]`. Before, such a value was
   not found. This holds on every `FileFeed-Version`.
+- **An XML output has one element for each row.** A file with
+  `outputFormat: "xml"` has the fields of each row in a `<row>` element of its
+  own, inside `<data>`. Before, the fields of all rows stood next to each other
+  in `<data>`, and nobody could tell where a row ended. This holds on every
+  `FileFeed-Version`. See [the form of the file](/automated-flows/outbound#step-1-initialize).
 
 ### Deprecated
 - HTTP: all `/clients/*` routes when called with `FileFeed-Version:

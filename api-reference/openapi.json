@@ -1470,7 +1470,7 @@
           "totalParts": { "type": "integer", "minimum": 1, "description": "Total number of parts to upload." },
           "filename": { "type": "string", "description": "Optional final filename. Defaults to upload-{uploadId}.json." },
           "outputFilename": { "type": "string", "description": "Exact name for the delivered file. Extension appended from outputFormat if omitted." },
-          "outputFormat": { "type": "string", "enum": ["csv", "json", "xml"], "description": "Output serialization. Overrides format; inferred from outputFilename extension if omitted, else defaults to JSON." }
+          "outputFormat": { "type": "string", "enum": ["csv", "json", "xml"], "description": "Output serialization. Overrides format; inferred from outputFilename extension if omitted, else defaults to JSON. XML is a <data> element with one <row> element for each record." }
         },
         "required": ["pipelineName", "totalParts"]
       },
