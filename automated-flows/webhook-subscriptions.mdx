@@ -94,4 +94,6 @@ curl -s -X DELETE https://api.sftpsync.io/webhooks/<id> \
   -H "X-API-Key: $API_KEY"
 ```
 
-This removes the webhook and its subscription.
+This removes the webhook and its subscription. A webhook that somebody has put into
+a pipeline answers `409` and stays: take it out of the pipeline first, or send
+`PATCH /webhooks/{id}` with `{"isActive": false}` to stop its calls.

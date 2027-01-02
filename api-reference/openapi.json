@@ -264,7 +264,7 @@
     "/webhooks/{id}": {
       "get": { "tags": ["Webhooks"], "summary": "Get webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
       "patch": { "tags": ["Webhooks"], "summary": "Update webhook", "description": "Pass only the fields to change. `headers` replaces the whole stored set. The stored headers are not sent to a new URL: when the webhook has extra headers, a new `url` needs `headers` in the same request. Send `{}` to remove them.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookParams" } } } }, "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new `url` came without the headers. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
-      "delete": { "tags": ["Webhooks"], "summary": "Delete webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Deleted" } } }
+      "delete": { "tags": ["Webhooks"], "summary": "Delete webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Deleted" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "description": "A pipeline uses the webhook. Nothing was deleted: take it out of the pipeline first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } }
     },
     "/webhooks/{id}/secret": {
       "get": {
@@ -1301,7 +1301,7 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "eventType": { "type": "string", "description": "Defaults to GENERAL. Set server-side; not accepted on create/update." },
+          "eventType": { "type": "string", "description": "Set server-side; not accepted on create/update. `GENERAL`, `PIPELINE_RUN_FINISHED` for a subscription to finished runs, or `PIPELINE_RUN_EVENT` for a Zapier subscription." },
           "headers": { "type": "object", "nullable": true, "additionalProperties": { "type": "string" }, "description": "The extra headers of each call, with their values. Unlike the signing `secret` they are in every read, so everyone who can list the webhooks of the workspace can read a key that you put here." },
           "isActive": { "type": "boolean" },
           "createdAt": { "type": "string", "format": "date-time" },
