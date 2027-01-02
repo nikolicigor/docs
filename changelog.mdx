@@ -204,8 +204,9 @@ These shipped within `2026-05-25` and are backwards compatible:
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
   not there when there is no such file. For a connection that uses your own SFTP
-  server, the `502` of a move that your server did not follow has the field too,
-  and a file that is uploaded during the move stays at its old path there as well.
+  server, the `502` of a move that failed on your server has the field too when
+  there is such a file. A file that is uploaded during the move stays at its old
+  path there as well, unless the move fails there.
 - **A folder with a folder of its own name does not move into the folder it
   lies in.** `POST /documents/move` from `a/b` to `a` with `overwrite: true`
   could lose a file when `a/b` holds a folder `b` too, because `a/b/b/f.csv`
