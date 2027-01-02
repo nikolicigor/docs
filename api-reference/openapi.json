@@ -495,7 +495,7 @@
         "operationId": "listStorageEvents",
         "description": "The files that arrived in the storage of the workspace, newest first, by SFTP, by email or through FileFeed. A row is kept for 90 days, or until its connection is deleted. To read everything since your last call, send `from` and pass `nextCursor` back as `cursor`, with the same other parameters, until it is null. Answers 404 while storage events are off for the workspace.",
         "parameters": [
-          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 64 }, "description": "Only files of this connection." },
+          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 64 }, "description": "Only files of this connection. An id that is no connection of the workspace gives an empty list, not an error. For a user with the role `client_admin`, an id outside their connections is a 404." },
           { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected at or after this instant (ISO 8601)." },
           { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected before this instant (ISO 8601)." },
           { "name": "q", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 200 }, "description": "Only files whose path, the file name included, contains this text, in any letter case." },
@@ -585,7 +585,7 @@
         "operationId": "listStorageLinks",
         "description": "The share links and upload links of the workspace, newest first, at most the newest 1,000. There are no pages. Answers 404 while storage links are off for the workspace.",
         "parameters": [
-          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Only links of this connection." },
+          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Only links of this connection. An id that is no connection of the workspace gives an empty list, not an error." },
           { "name": "type", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/StorageLinkType" } },
           { "name": "status", "in": "query", "required": false, "schema": { "$ref": "#/components/schemas/StorageLinkStatus" } }
         ],
@@ -1129,7 +1129,7 @@
           "sftpPrivateKey": { "type": "string" },
           "sftpPassphrase": { "type": "string" },
           "useHostedSFTP": { "type": "boolean" },
-          "awsUserName": { "type": "string" },
+          "awsUserName": { "type": "string", "deprecated": true, "description": "Do not send it. `POST /connections` ignores it: FileFeed makes the SFTP username from the connection name and the workspace name. Read `awsUserName` of the answer." },
           "awsPublicKey": { "type": "string" },
           "awsPassword": { "type": "string" },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
@@ -1283,7 +1283,7 @@
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
           "eventType": { "type": "string", "description": "Defaults to GENERAL. Set server-side; not accepted on create/update." },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "headers": { "type": "object", "nullable": true, "additionalProperties": { "type": "string" }, "description": "The extra headers of each call, with their values. Unlike the signing `secret` they are in every read, so everyone who can list the webhooks of the workspace can read a key that you put here." },
           "isActive": { "type": "boolean" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
@@ -1304,7 +1304,7 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Extra headers of each call, for example a key for your endpoint. Reads return them with their values. These are dropped without an error: `Authorization`, `Cookie`, `Set-Cookie`, `Host`, `Connection`, `Upgrade`, `Transfer-Encoding`, `Proxy-Authorization`, `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Real-IP`." },
           "isActive": { "type": "boolean" }
         },
         "required": ["name", "url"]
@@ -1520,7 +1520,7 @@
           "size": { "type": "integer" },
           "contentType": { "type": "string" },
           "lastModified": { "type": "string", "format": "date-time" },
-          "etag": { "type": "string" }
+          "etag": { "type": "string", "description": "ETag of the stored file in its double quotes, as in an HTTP `ETag` header. The `etag` of a storage event is the same value without the quotes.", "example": "\"9b2cf535f27731c974343645a3985328\"" }
         },
         "required": ["path", "name", "size"]
       },
@@ -1593,7 +1593,7 @@
         "properties": {
           "path": { "type": "string" },
           "size": { "type": "integer" },
-          "etag": { "type": "string" }
+          "etag": { "type": "string", "description": "ETag of the stored file in its double quotes, as in `GET /documents/metadata`." }
         },
         "required": ["path", "size"]
       },
