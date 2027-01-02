@@ -260,15 +260,16 @@ These shipped within `2026-05-25` and are backwards compatible:
   their name. When `GET /files/pipeline-runs/:id` or `GET /files/json` cannot
   give the rows, the `400` has a new field `code`: `PROCESSED_FILE_NOT_FOUND`
   when there is no processed file, `PROCESSED_FILE_READ_FAILED` when the read
-  failed on our side and you can try again.
+  failed on our side and you can try again. A `400` without a `code` has its
+  reason in `message`.
 - **An older run no longer gets a newer file.** The link of
   `/files/pipeline-runs/:id/original`, `POST /files/pipeline-runs/:id/reprocess`
   and `POST /files/search` used to take the newest file with the name of the
-  run. Now they take only the file that the run read. When it was deleted or
-  replaced, the first two answer `404` with the `code`
+  run. Now they take only the file that the run read. When it was deleted, moved
+  or replaced, the first two answer `404` with the `code`
   `ORIGINAL_FILE_NOT_FOUND` or `ORIGINAL_FILE_REPLACED`, and the search lists
-  the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. Runs
-  from before this change are compared by the size of the file.
+  the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. For
+  a run from before this change, a newer file is seen only when its size differs.
 
 #### Fixed in `2026-05-25`
 
