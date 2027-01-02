@@ -495,7 +495,7 @@
         "operationId": "listStorageEvents",
         "description": "The files that arrived in the storage of the workspace, newest first, by SFTP, by email or through FileFeed. A row is kept for 90 days, or until its connection is deleted. To read everything since your last call, send `from` and pass `nextCursor` back as `cursor`, with the same other parameters, until it is null. Answers 404 while storage events are off for the workspace.",
         "parameters": [
-          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 64 }, "description": "Only files of this connection. An id that is no connection of the workspace gives an empty list, not an error." },
+          { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 64 }, "description": "Only files of this connection. An id that is no connection of the workspace gives an empty list, not an error. For a user with the role `client_admin`, an id outside their connections is a 404." },
           { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected at or after this instant (ISO 8601)." },
           { "name": "to", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected before this instant (ISO 8601)." },
           { "name": "q", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 200 }, "description": "Only files whose path, the file name included, contains this text, in any letter case." },
