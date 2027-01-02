@@ -208,9 +208,9 @@ These shipped within `2026-05-25` and are backwards compatible:
   rename of a pipeline `502`, and a folder could be copied in part. Now nothing
   is copied, and the message says which path is too long.
 - **A feature that is off says so.** A route of a feature that is off for your
-  workspace (storage links, storage events, forwarding) still answers `404` with the same
-  `message`. The body now has `code: "FEATURE_OFF"` too, so you can tell it from a
-  wrong address.
+  workspace (storage links, storage events, forwarding) still answers `404`
+  with the same `message`. The body now has `code: "FEATURE_OFF"` too, so you
+  can tell it from a wrong address.
 - **Runs of a deleted pipeline.** `GET /pipeline-runs` and
   `GET /pipeline-runs/:id` now answer `isPipelineDeleted: true` and
   `pipelineName: "DELETED PIPELINE"` for them, as documented. Before, they

@@ -950,7 +950,7 @@
       "ErrorResponse": {
         "type": "object",
         "properties": {
-          "message": { "type": "string" },
+          "message": { "oneOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ], "description": "A text. On a 400 for a body of the wrong shape, a list of texts, one for each fault." },
           "statusCode": { "type": "integer" },
           "error": { "type": "string" },
           "code": { "type": "string", "description": "Name of the cause, on the errors that have one. Match on it and not on `message`. `FEATURE_OFF` on a 404: the feature of this route is off for your workspace." }
