@@ -116,7 +116,7 @@
       "post": {
         "tags": ["Pipeline Runs"],
         "summary": "Reprocess a pipeline run",
-        "description": "Runs the pipeline again on the file that this run read, as a new run. When that file was deleted, moved or replaced, the answer is a 404 and nothing starts. For a run from before this rule, a newer file is seen only when its size differs.",
+        "description": "Runs the pipeline again on the file that this run read, as a new run. An outbound run sends its file to the client again, with the name and the format of the upload that started it. When the file that this run read was deleted, moved or replaced, the answer is a 404 and nothing starts. For a run from before this rule, a newer file is seen only when its size differs.",
         "operationId": "reprocessPipelineRun",
         "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
         "responses": {
@@ -144,12 +144,29 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get presigned URL for processed file",
+        "description": "A link to the rows of this run as JSON, also when an outbound run sent them as CSV or XML. For the file that was sent, use `/files/pipeline-runs/{id}/delivered`.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
           { "name": "expiresIn", "in": "query", "schema": { "type": "integer" } }
         ],
         "responses": {
           "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } }
+        }
+      }
+    },
+    "/files/pipeline-runs/{id}/delivered": {
+      "get": {
+        "tags": ["Pipeline Runs"],
+        "summary": "Get presigned URL for the delivered file of an outbound run",
+        "description": "A link to the file that this outbound run sent to the client, with the name and the format it was sent with. Each run gives its own file, also after a later run sent one with the same name.",
+        "operationId": "getDeliveredFileUrl",
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
+          { "name": "expiresIn", "in": "query", "description": "Seconds until the link expires. Default: 3600.", "schema": { "type": "integer" } }
+        ],
+        "responses": {
+          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" }, "example": { "url": "https://storage.example.com/...", "filename": "employees.csv", "mimetype": "text/csv", "expiresIn": 3600 } } } },
+          "404": { "description": "There is no such run in this workspace, or it has no delivered file. For the file, `code` is `DELIVERED_FILE_NOT_FOUND`: the run is inbound, did not deliver, or is from before these files were kept, or the rows of the run were deleted.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The file that pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 delivered is no longer in storage.", "error": "Not Found", "code": "DELIVERED_FILE_NOT_FOUND" } } } }
         }
       }
     },

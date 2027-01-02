@@ -133,6 +133,20 @@ console.log(data.data); // transformed records
 await filefeed.pipelineRuns.ack({ pipelineRunId: runs.data[0].id });
 ```
 
+### See what was sent, and send it again
+
+`getData` gives the rows as JSON. To get the file that went to the client, with its own name and format, ask for the delivered file of the run:
+
+```bash
+curl https://api.sftpsync.io/files/pipeline-runs/<run-id>/delivered \
+  -H "x-api-key: $FILEFEED_API_KEY"
+# { "url": "https://...", "filename": "employees.csv", "mimetype": "text/csv", "expiresIn": 3600 }
+```
+
+Each run keeps its own file, also when the next run sends one with the same name, and when the client deletes the file from the folder. Only a delete of the JSON with the rows, `{input}_processed.json`, takes it away. An upload with no `outputFilename` and no `outputFormat` delivers that JSON, so give the file a name when you want to keep it. The answer is a `404` with `code: "DELIVERED_FILE_NOT_FOUND"` when the run did not deliver, when it is from before these files were kept, or when its rows were deleted.
+
+When a delivery failed, reprocess the run: in the dashboard with **Rerun Pipeline**, or with `filefeed.pipelineRuns.reprocess({ pipelineRunId })`. The client gets the file with the same `outputFilename` and `outputFormat`. The pipeline runs with the mappings that it has now.
+
 ## Quick path: `uploadJson` helper
 
 For most use cases, the SDK provides a convenience method that handles chunking, part uploads, and completion in one call:
