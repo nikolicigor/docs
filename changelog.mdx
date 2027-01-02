@@ -189,6 +189,16 @@ These shipped within `2026-05-25` and are backwards compatible:
   at that moment: start the upload again. The `uploadId` of a ticket is an
   opaque id: send it back unchanged. A ticket made with `overwrite: true`
   replaces the file as before.
+- **`POST /documents/upload-complete` sent again starts one pipeline run.**
+  The call may be repeated. When the uploaded file is still at its name, it
+  answers like the first time, and the file gets one pipeline run however much
+  later the call comes again. When the upload was finished or discarded before
+  and its file is not at the name, the answer is a `409` without a `code`:
+  start the upload again. Before, a repeated call could start a second run, or
+  answer `500`. On a connection with your own SFTP server, each repeat also
+  copies the file to that server again. If the file there has changed by then,
+  a ticket made with `overwrite: true` replaces it, and a ticket made without
+  it gets a `502`.
 - **A move keeps a file that is uploaded again while it runs.**
   `POST /documents/move` and `POST /documents/rename` copy a file and then
   delete the version they started with. A newer file under the same path stays,
