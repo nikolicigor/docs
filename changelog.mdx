@@ -188,7 +188,14 @@ These shipped within `2026-05-25` and are backwards compatible:
   could lose a file when `a/b` holds a folder `b` too, because `a/b/b/f.csv`
   goes to `a/b/f.csv`, a file of the same move. Now it answers `409` with no
   `code`, and nothing is changed. Rename the inner folder first, then send the
-  move again.
+  move again. The same `409` comes when there is a file and a folder at `a/b`
+  and the folder holds another file `a/b/b`, which would replace the file
+  `a/b`: rename `a/b/b` first.
+- **A move or a rename that makes a path too long answers 400.** With the
+  storage prefix of the connection, a path has at most 1,024 bytes. Before,
+  `POST /documents/move` and `POST /documents/rename` answered `500` and the
+  rename of a pipeline `502`, and a folder could be copied in part. Now nothing
+  is copied, and the message names the file with the longest path.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
