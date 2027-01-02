@@ -183,6 +183,11 @@ These shipped within `2026-05-25` and are backwards compatible:
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
   not there when there is no such file.
+- **Outbound needs an SFTP connection.** An email connection only receives
+  files, so an outbound upload to one delivered nothing, and its run still
+  ended as `delivered`. Now `POST /outbound/uploads` answers `400` for an email
+  connection, and so do `POST /pipelines` and `PATCH /pipelines/:id` when they
+  would put an outbound pipeline on one.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
