@@ -26,9 +26,9 @@ use. Send the version you want to pin to as a header:
 FileFeed-Version: 2026-05-25
 ```
 
-If you omit the header, the API falls back to the **default version pinned
-to your workspace** (set at signup; configurable from the dashboard). Older
-workspaces remain on `2024-09-01` until they explicitly opt in.
+If you omit the header, the API uses `2024-09-01`. The default version that the
+dashboard shows for your workspace does not change this, so send the header on
+every request.
 
 ### Available versions
 

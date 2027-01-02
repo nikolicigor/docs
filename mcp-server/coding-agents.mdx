@@ -28,11 +28,12 @@ How to work with it:
 - Without MCP, use the REST API: base URL https://api.sftpsync.io, the key in
   the header `X-API-Key`, read from the environment variable
   `FILEFEED_API_KEY`. Never write the key into a file or print it.
-- Call `account_get` (or `GET /account`) first. It returns the plan limits, the
-  features that are on, and the SFTP host and port.
+- Call `account_get` (or `GET /account`) first. It returns the plan limits and
+  the features that are on. `account_get` also returns the SFTP host and port.
 - A "connection" is one SFTP login with its own folder. Create one per client.
-- Passwords, private keys and webhook secrets are write only. No read returns
-  them. Set a new one; do not ask for the old one.
+- Passwords and private keys are write only. No read returns them. Set a new
+  one; do not ask for the old one. `GET /webhooks/{id}/secret` returns the
+  signing secret of a webhook: put it in an environment variable, do not print it.
 - Ask a person before anything that deletes.
 
 Read the page before you write code for a task (each is Markdown):
