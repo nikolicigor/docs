@@ -186,11 +186,29 @@ with the reason in the run's error message:
 | Reason | What happened |
 | --- | --- |
 | `Sender ... is not in the allow list` | The `From` address didn't match `emailAllowedSenders` |
+| `Sender ... could not be verified (...)` | The `From` address is on the list, but the message did not pass SPF, DKIM or DMARC for its domain |
 | `Attachment format .ext is not allowed` | No attachment of the message has an extension in `emailAllowedFormats`. The run names the first attachment |
 | `Subject does not match filter "..."` | The subject didn't contain `emailSubjectFilter` |
 | `Email contained no attachment` | The message had no attachment to process |
 | `Only the first 50 attachments of an email are processed: ...` | The message had more. The first 50 have their own runs |
 | `The name of an attachment can have 255 characters: ...` | The attachments with a longer name were left out. The others have their own runs |
+
+Each of these runs is also sent as `FILE_PROCESSING_FAILED` to the webhooks that
+are linked to the pipeline, and by email to the recipients that you set for
+failed runs. There are two exceptions, and both still make the failed run:
+
+- **The sender is refused.** The connection has `emailAllowedSenders`, and the
+  `From` address cannot be read, is not on the list, or is on the list but could
+  not be verified: the message did not pass SPF, DKIM or DMARC for the domain of
+  that address. Otherwise a stranger who knows the inbound address could fill
+  your mailbox.
+- **The subject is that of a FileFeed notification about a run**: the
+  notification was forwarded to the inbound address, or someone replied to it.
+  An attachment that passes the checks of the connection is still processed and
+  reported as always.
+
+With an empty `emailAllowedSenders` list no sender is refused, so a failed
+message from anyone is reported.
 
 A message sent to an address that matches **no** connection is dropped. A
 message to a connection with no active inbound pipeline makes no run (there's
