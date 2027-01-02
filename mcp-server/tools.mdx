@@ -74,7 +74,8 @@ The same holds when a file takes the name while an upload is on its way:
 the file that is there stays.
 
 A file that is uploaded again under its old path while `documents_move` or
-`documents_rename` runs stays there too. The answer lists its path in
+`documents_rename` runs stays there too. So does a file of a folder when another
+file comes to its new path meanwhile. The answer lists the paths in
 `keptAtSource`.
 
 A folder with many files can take longer to move than one tool call. The call
