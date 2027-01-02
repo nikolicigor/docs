@@ -238,6 +238,11 @@ These shipped within `2026-05-25` and are backwards compatible:
   `POST /documents/move` and `POST /documents/rename` answered `500` and the
   rename of a pipeline `502`, and a folder could be copied in part. Now nothing
   is copied, and the message says which path is too long.
+- **A delete that names the wrong kind is refused.** An item of
+  `POST /documents/bulk-delete` whose `isFolder` is wrong is in `failed` with a
+  `reason` that says so, and `DELETE /documents/folder` with the path of a file
+  answers `409`. Before, nothing was deleted and the answer said that it was. A
+  path with nothing at it is still a success.
 - **A feature that is off says so.** A route of a feature that is off for your
   workspace (storage links, storage events, forwarding) still answers `404`
   with the same `message`. The body now has `code: "FEATURE_OFF"` too, so you

@@ -488,7 +488,7 @@
       "delete": { "tags": ["Documents"], "summary": "Delete a file", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
     },
     "/documents/folder": {
-      "delete": { "tags": ["Documents"], "summary": "Delete a folder and its contents", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+      "delete": { "tags": ["Documents"], "summary": "Delete a folder and its contents", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection. A path with nothing at it is a success.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "description": "The path is a file, or it is in a pipeline folder and `force` is not set. Nothing was deleted.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } }
     },
     "/documents/bulk-delete": {
       "post": { "tags": ["Documents"], "summary": "Delete multiple items", "description": "Returns the count deleted plus a per-item list of failures — a partial failure does not error.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteParams" } } } }, "responses": { "201": { "description": "Bulk delete result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteResult" } } } } } }
@@ -1741,7 +1741,7 @@
         "type": "object",
         "properties": {
           "path": { "type": "string" },
-          "isFolder": { "type": "boolean", "description": "Whether the item is a folder (recursive) or a single object." }
+          "isFolder": { "type": "boolean", "description": "Whether the item is a folder (recursive) or a single object. When only the other kind is at the path, the item is in `failed` and is not deleted. An item with nothing at its path counts as deleted." }
         },
         "required": ["path", "isFolder"]
       },
