@@ -195,7 +195,7 @@ These shipped within `2026-05-25` and are backwards compatible:
   storage prefix of the connection, a path has at most 1,024 bytes. Before,
   `POST /documents/move` and `POST /documents/rename` answered `500` and the
   rename of a pipeline `502`, and a folder could be copied in part. Now nothing
-  is copied, and the message names the file with the longest path.
+  is copied, and the message says which path is too long.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
