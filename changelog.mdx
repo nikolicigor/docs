@@ -169,8 +169,6 @@ These shipped within `2026-05-25` and are backwards compatible:
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
   not there when there is no such file.
-
-[Read the migration guide →](/migration/v1-to-v2)
 - **Each pipeline run keeps its own rows.** `GET /files/pipeline-runs/:id`, the
   link of `/files/pipeline-runs/:id/processed` and `GET /pipeline-runs/delta`
   used to read the newest processed file with the name of the run, so a feed
@@ -180,6 +178,8 @@ These shipped within `2026-05-25` and are backwards compatible:
   `GET /files/json` also say more: `404` when there is no processed file, `502`
   when storage could not be read and you can try again. Both were `400`. This
   holds on every `FileFeed-Version`.
+
+[Read the migration guide →](/migration/v1-to-v2)
 
 ---
 
