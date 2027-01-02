@@ -802,6 +802,7 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Another request changed the rule while this one was handled. Nothing of this request was saved. Read the rule and send the change again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
           "503": { "$ref": "#/components/responses/ForwardingNotReady" }
         }
       },
