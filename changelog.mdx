@@ -124,6 +124,13 @@ These shipped within `2026-05-25` and are backwards compatible:
 - **Zapier pipeline-run subscriptions.**
   `POST`/`DELETE /webhooks/zapier/pipeline-run-events/{subscribe,unsubscribe}`
   register a workspace-level `PIPELINE_RUN_EVENT` webhook for Zapier.
+- **Webhook subscriptions.** `POST /webhooks/subscriptions` makes a webhook and
+  says what it is called for in one request: `FILE_UPLOADED`, the new event
+  `PIPELINE_RUN_FINISHED`, or both. The answer holds the signing secret, and
+  `DELETE /webhooks/:id` ends it. `PIPELINE_RUN_FINISHED` comes once, when a run
+  ends as `completed`, `delivered` or `failed`, with the names of the pipeline and
+  the connection. The Zapier routes above stay as they are. See
+  [Webhook subscriptions](/automated-flows/webhook-subscriptions).
 - **Schemas** are defined by a JSON Schema `definition` object (the SDK's
   legacy `fields` array is ignored by the API). Schema responses always include
   `isActive`. Webhook signing secrets are returned on create and by

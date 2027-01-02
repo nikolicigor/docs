@@ -41,6 +41,7 @@
               "automated-flows/addresses-and-keys",
               "automated-flows/email",
               "automated-flows/outbound",
+              "automated-flows/webhook-subscriptions",
               "api-library/overview"
             ]
           },

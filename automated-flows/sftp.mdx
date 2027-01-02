@@ -309,8 +309,10 @@ events:
 | `FILE_REPROCESSED` | A file that you asked to process again is processed. |
 | `FILE_PROCESSING_FAILED` | The file could not be processed. |
 
-A webhook object in the API has the field `eventType` with the value `GENERAL`.
-That is the type of the webhook, not the `event` of a call.
+A webhook object in the API has the field `eventType`. That is the type of the
+webhook, not the `event` of a call. It is `GENERAL` for a webhook that you make
+here. A [webhook subscription](/automated-flows/webhook-subscriptions) to finished
+runs has `PIPELINE_RUN_FINISHED`.
 
 ### 2. Webhook Request Structure
 
