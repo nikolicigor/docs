@@ -668,7 +668,7 @@
           "sftpPrivateKey": { "type": "string" },
           "sftpPassphrase": { "type": "string" },
           "useHostedSFTP": { "type": "boolean" },
-          "awsUserName": { "type": "string" },
+          "awsUserName": { "type": "string", "deprecated": true, "description": "Ignored. FileFeed makes the SFTP username from the connection name and the workspace name. Read `awsUserName` of the answer." },
           "awsPublicKey": { "type": "string" },
           "awsPassword": { "type": "string" },
           "ipWhitelist": { "type": "array", "items": { "type": "string" } },
@@ -822,7 +822,7 @@
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
           "eventType": { "type": "string", "description": "Defaults to GENERAL. Set server-side; not accepted on create/update." },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "headers": { "type": "object", "nullable": true, "additionalProperties": { "type": "string" }, "description": "The extra headers of each call, with their values. Unlike the signing `secret` they are in every read, so everyone who can list the webhooks of the workspace can read a key that you put here." },
           "isActive": { "type": "boolean" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
@@ -843,7 +843,7 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "headers": { "type": "object", "additionalProperties": { "type": "string" } },
+          "headers": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Extra headers of each call, for example a key for your endpoint. Reads return them with their values. These are dropped without an error: `Authorization`, `Cookie`, `Set-Cookie`, `Host`, `Connection`, `Upgrade`, `Transfer-Encoding`, `Proxy-Authorization`, `X-Forwarded-For`, `X-Forwarded-Host`, `X-Forwarded-Proto` and `X-Real-IP`." },
           "isActive": { "type": "boolean" }
         },
         "required": ["name", "url"]
@@ -1059,7 +1059,7 @@
           "size": { "type": "integer" },
           "contentType": { "type": "string" },
           "lastModified": { "type": "string", "format": "date-time" },
-          "etag": { "type": "string" }
+          "etag": { "type": "string", "description": "ETag of the stored file in its double quotes, as in an HTTP `ETag` header. The `etag` of a storage event is the same value without the quotes.", "example": "\"9b2cf535f27731c974343645a3985328\"" }
         },
         "required": ["path", "name", "size"]
       },
@@ -1132,7 +1132,7 @@
         "properties": {
           "path": { "type": "string" },
           "size": { "type": "integer" },
-          "etag": { "type": "string" }
+          "etag": { "type": "string", "description": "ETag of the stored file in its double quotes, as in `GET /documents/metadata`." }
         },
         "required": ["path", "size"]
       },
