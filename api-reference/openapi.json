@@ -951,7 +951,7 @@
       "ErrorResponse": {
         "type": "object",
         "properties": {
-          "message": { "oneOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ], "description": "A text. On a 400 for a body of the wrong shape, a list of texts, one for each fault." },
+          "message": { "oneOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ], "description": "A text, or a list of texts. Most `400` answers for a wrong field in the body or the query are a list." },
           "statusCode": { "type": "integer" },
           "error": { "type": "string" },
           "code": { "type": "string", "description": "Name of the cause, on the errors that have one. Match on it and not on `message`. `FEATURE_OFF` on a 404: the feature of this route is off for your workspace." }
