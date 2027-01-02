@@ -72,9 +72,8 @@ does not. A new code can be added, so handle one that you do not know.
 
 ## Codes of a refused request
 
-A `400`, `409` or `503` of automations and destinations has a `code` next to
-the message. When one part of the body is wrong, `path` names it, such as
-`steps[1].folder`.
+Most refusals of automations and destinations have a `code` next to the message.
+When one part of the body is wrong, `path` names it, such as `steps[1].folder`.
 
 ```json
 {
@@ -84,6 +83,13 @@ the message. When one part of the body is wrong, `path` names it, such as
   "code": "NAME_TAKEN"
 }
 ```
+
+These have no `code`:
+
+- A `400` for a body of the wrong shape: a missing `name`, a field of the wrong type, a field that does not exist. `message` is then a list of sentences.
+- A `409` of `POST /automations/feeds` when the connection has a pipeline of this name, or an active one for this schema.
+- A `404` of `POST /automations/feeds` when the schema or a webhook of `webhookIds` does not exist.
+- A `403` and every other `404`.
 
 ### The definition
 
@@ -145,7 +151,7 @@ the message. When one part of the body is wrong, `path` names it, such as
 
 | Code | Status | Meaning |
 |---|---|---|
-| `INVALID_DESTINATION` | 400 | A setting is missing or wrong. `path` says which. |
+| `INVALID_DESTINATION` | 400 | The block `s3` or `sftp` is missing, not complete, or of the other type. `path` says which part. |
 | `SECRET_REQUIRED` | 400 | A new place needs its secret again. `fields` lists what to send. |
 | `S3_ENDPOINT_NOT_ALLOWED` | 400 | The address in `s3.endpoint` cannot be found, or it is not public. |
 | `SFTP_HOST_NOT_ALLOWED` | 400 | The host cannot be found, or it is not public. |

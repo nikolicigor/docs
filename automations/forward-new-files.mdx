@@ -156,8 +156,8 @@ With the settings above, `reports/may.csv` of the connection Acme goes to
 A copy replaces a file of the same name. Two clients can both send
 `report.csv`. Keep `{connection}` and `{folder}` in `folder`, so that one does
 not replace the other. To keep every version of a file that comes each day, put
-the date in too: `{connection}/{YYYY}-{MM}-{DD}`, or `{name}-{timestamp}.{ext}`
-as the `name`.
+the date in too: `{connection}/{folder}/{YYYY}-{MM}-{DD}`. For more than one
+version a day, use `{name}-{timestamp}.{ext}` as the `name`.
 </Warning>
 
 ## When a copy fails

@@ -14,6 +14,7 @@ Use it when you want rows in the shape of your schema and not only the file.
 
 - An SFTP connection that FileFeed hosts.
 - A schema.
+- Files in CSV, JSON or XML. Another type, such as Excel, fails with `mapping_failed`. Set `patterns` to leave it out.
 
 ## Make it in the dashboard
 
@@ -125,6 +126,9 @@ the pipeline wrote:
 }
 ```
 
+The copy of `may.csv` is then named `may_processed.csv`. In this step
+`{filename}`, `{name}` and `{ext}` are those of the output.
+
 `{row_count}` has the number of rows in every step after the mapping, for
 example in the subject of a mail: `{filename}: {row_count} rows`.
 
@@ -157,12 +161,17 @@ lost without a word.
 
 `map_to_schema` is tried once. The run is then `failed` with the code
 `mapping_failed`, and the steps in `onFailure` run. The reason is on the
-pipeline run: `pipelineRunId` of the run says which one. Correct the mapping or
-the file, then use **Run again**.
+pipeline run: `pipelineRunId` of the run says which one.
+
+- **The mapping was wrong.** Correct it, then use **Run again** on the run of the automation.
+- **The file was wrong.** Upload it again. The new file starts a run of its own. **Run again** on the old run is then skipped with `file_changed`.
+
+`POST /files/pipeline-runs/{id}/reprocess` runs the pipeline only, and not the
+steps after it.
 
 ## The pipeline of a feed
 
-- It runs only through its automation. While the automation is paused, or after you delete it, a file in the folder starts nothing. `startedByAutomation.active` of `GET /pipelines/{id}` is then `null`.
+- Its folder does not start it, the automation does. While the automation is paused, or after you delete it, a file that arrives in the folder starts nothing. `startedByAutomation.active` of `GET /pipelines/{id}` is then `null`.
 - Its connection and its direction cannot be changed (`PIPELINE_FIXED_BY_AUTOMATION`).
 - While an automation names it, it cannot be renamed or deleted (`PIPELINE_NAMED_BY_AUTOMATION`).
 - A pipeline that you made without a feed keeps working as before. It cannot be put into an automation later.

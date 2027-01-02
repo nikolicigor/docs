@@ -970,8 +970,7 @@
                     "nextCursor": { "type": "string", "description": "Send it as `cursor` for the next page. Null on the last page.", "nullable": true },
                     "batch": {
                       "description": "Only with `batchId`: all of the batch counted, whatever the other filters.",
-                      "allOf": [{ "$ref": "#/components/schemas/AutomationRunBatch" }],
-                      "nullable": true
+                      "allOf": [{ "$ref": "#/components/schemas/AutomationRunBatch" }]
                     }
                   },
                   "required": ["data", "nextCursor", "batch"]
@@ -979,7 +978,10 @@
               }
             }
           },
-          "400": { "$ref": "#/components/responses/BadRequest" },
+          "400": {
+            "description": "A parameter is wrong.",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationError" } } }
+          },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" }
         }
@@ -1373,7 +1375,7 @@
     },
     "responses": {
       "AutomationRefused": {
-        "description": "The body is refused, and nothing was saved. `code` names the cause.",
+        "description": "The body is refused, and nothing was saved. `code` names the cause when there is one.",
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/AutomationError" },
@@ -1382,7 +1384,7 @@
         }
       },
       "AutomationConflict": {
-        "description": "What is there now does not allow it, and nothing was changed. `code` names the cause.",
+        "description": "What is there now does not allow it, and nothing was changed. `code` names the cause when there is one.",
         "content": {
           "application/json": {
             "schema": { "$ref": "#/components/schemas/AutomationError" },
@@ -1731,7 +1733,7 @@
               "active": {
                 "type": "object",
                 "nullable": true,
-                "description": "The active automation that runs the pipeline. Null: none does, and the pipeline gets no runs.",
+                "description": "The active automation that runs the pipeline on each file that arrives. Null: none does, so a file that arrives starts nothing.",
                 "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
                 "required": ["id", "name"]
               }
@@ -2624,6 +2626,7 @@
       },
       "FeedAutomationParams": {
         "type": "object",
+        "nullable": true,
         "description": "The automation of a new feed: what `POST /automations` takes, without the trigger and the step `map_to_schema`.",
         "properties": {
           "name": { "type": "string", "maxLength": 120, "description": "Left out: made from the names of the pipeline and the connection." },
@@ -2682,7 +2685,6 @@
             "nullable": true
           },
           "automation": {
-            "nullable": true,
             "description": "Left out or null: a paused automation that only maps, or join the one that takes this pipeline name on every connection.",
             "allOf": [{ "$ref": "#/components/schemas/FeedAutomationParams" }]
           }
@@ -2976,12 +2978,19 @@
         "type": "object",
         "properties": {
           "statusCode": { "type": "integer" },
-          "message": { "type": "string", "description": "One sentence that names the cause. When the body has the wrong shape it can be a list of sentences, with no `code`." },
+          "message": {
+            "description": "One sentence that names the cause. For a body of the wrong shape it is a list of sentences, and there is no `code`.",
+            "oneOf": [{ "type": "string" }, { "type": "array", "items": { "type": "string" } }]
+          },
           "error": { "type": "string" },
           "code": { "type": "string", "example": "UNKNOWN_VARIABLE", "description": "A fixed code. See [Codes](/automations/codes)." },
           "path": { "type": "string", "example": "steps[1].folder", "description": "The part of the body that is wrong." },
           "errors": { "type": "array", "description": "Every fault, with `INVALID_DEFINITION`.", "items": { "type": "string" } },
           "fields": { "type": "array", "description": "The secrets to send again, with `SECRET_REQUIRED`.", "items": { "type": "string" } },
+          "variable": { "type": "string", "description": "The variable that does not exist, with `UNKNOWN_VARIABLE`." },
+          "types": { "type": "array", "description": "The kinds that cannot run yet, with `STEP_NOT_AVAILABLE`.", "items": { "type": "string" } },
+          "reason": { "type": "string", "description": "Which part of the filter leaves the file out, with `FILE_NOT_TAKEN`." },
+          "limit": { "type": "integer", "description": "The most that is allowed, for example with `TOO_MANY_FILES`." },
           "automationId": { "type": "string", "description": "The automation that is in the way." },
           "automationName": { "type": "string" },
           "automations": {

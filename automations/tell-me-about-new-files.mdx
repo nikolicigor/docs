@@ -98,8 +98,8 @@ one more field in `data`:
 
 Your endpoint has 10 seconds to answer with a 2xx status. When it does not, the
 call is [tried again](/automations/overview#when-a-step-fails). Each attempt has
-its own `X-FileFeed-Delivery-ID`. `data.automation.runId` stays the same, so use
-it to drop a repeat.
+its own `X-FileFeed-Delivery-ID`. `event` and `data.automation.runId` stay the
+same. Use the two together to drop a repeat.
 
 Check the signature as in
 [Check the signature](/automated-flows/file-arrival-webhook#check-the-signature).
@@ -121,5 +121,6 @@ connection:
 <Warning>
 **An automation can start itself.** When your receiver uploads a file to the
 same connection, that file starts the automation too. Upload to another folder
-and set `folder` in the filter, or upload to another connection.
+and set `folder` in the filter. Or set `connectionId` in the filter and upload
+to another connection. Without `connectionId` the automation takes that one too.
 </Warning>

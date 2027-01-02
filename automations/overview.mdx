@@ -119,7 +119,12 @@ curl -s -X POST "https://api.sftpsync.io/automations/<automation id>/resume" \
 ```
 
 ```ts TypeScript
-const run = await filefeed.automationRuns.retrieve(runIds[0]);
+let run = await filefeed.automationRuns.retrieve(runIds[0]);
+while (run.status === 'queued' || run.status === 'running') {
+  await new Promise((resolve) => setTimeout(resolve, 5000));
+  run = await filefeed.automationRuns.retrieve(run.id);
+  if (run.errorCode) break; // it failed, and waits for its next attempt
+}
 if (run.status === 'done') await filefeed.automations.resume(automation.id);
 ```
 
@@ -135,8 +140,9 @@ To make it active at once, send `"state": "active"` when you create it.
 | `schedule` | A time of a rule. Each file that passes the filter at that time gets a run |
 | `manual` | Only **Run now** in the dashboard, or `POST /automations/{id}/runs` |
 
-**Run now** works for every trigger, also while the automation is paused. It
-takes one file (`path`) or each file of a folder (`folder`). The filter holds
+**Run now** works for every trigger, also while the automation is paused. In the
+dashboard it takes one file. `POST /automations/{id}/runs` takes one file
+(`path`), or each file in a folder and below it (`folder`). The filter holds
 there too.
 
 ### A file arrives
@@ -209,7 +215,7 @@ Acme:
 
 | Variable | Value |
 |---|---|
-| `{filename}` | `may.csv` |
+| `{filename}` | `may.csv`. In a copy of the [output](/automations/receive-a-feed#copy-the-result) it is the name of the output, and so are `{name}` and `{ext}` |
 | `{name}` | `may` |
 | `{ext}` | `csv` |
 | `{connection}` | `Acme` |
@@ -242,9 +248,10 @@ goes on from the step that failed.
 ```
 
 <Warning>
-A webhook or a mail can go out twice in a rare case: when FileFeed stops in the
-moment after it was sent. Each call of a webhook holds `data.automation.runId`.
-It is the same on every attempt, so use it to drop a repeat.
+A webhook can arrive more than once, for example when your endpoint did the work
+and answered too late. `event` and `data.automation.runId` are the same on every
+attempt. Use the two together to drop a repeat. `runId` alone is not enough: a
+run that fails sends `AUTOMATION_RUN_FAILED` with the same `runId`.
 </Warning>
 
 ### The event `AUTOMATION_RUN_FAILED`
@@ -329,7 +336,8 @@ who is limited to some connections has no access.
 
 ## What the trigger does not see
 
-- **Files that were there before.** Use **Run now** on the file or on its folder.
+- **Files that were there before.** Use **Run now** on a file, or `POST /automations/{id}/runs` on a folder.
+- **An upload that is not finished.** A name that ends in `.partial` or `.filepart` starts nothing. The file starts a run when the client gives it its own name. A schedule does take such a file.
 - **A file in the folder of a pipeline.** The pipeline takes it. Only the automation whose `map_to_schema` runs that pipeline gets it.
 - **A connection that FileFeed does not watch.** In the answer of `GET /automations/enabled` each connection has `swept`. With `false`, a file that arrives there starts nothing.
 - **A download or a delete.** Only a new file starts a run.
@@ -347,7 +355,8 @@ you move or rename inside FileFeed: it arrives under its new path.
 | Addresses in one mail step | 10 |
 | Mail steps of one automation | 200 a day (UTC) |
 | One copy | 15 minutes, and a [size limit](/automations/codes#codes-of-a-run) (`too_large`) |
-| **Run now** on a folder | 1,000 runs, from a folder of 10,000 files at most |
+| `POST /automations/{id}/runs` on a folder | 1,000 runs, from a folder of 10,000 files at most |
+| Runs at the same time | A few for each automation. The others wait as `queued`, and a run that waits longer than 24 hours fails with `expired` |
 | One time of a schedule | 10,000 runs. With more files, one run fails with `too_many_files` |
 | Runs are kept | 90 days |
 

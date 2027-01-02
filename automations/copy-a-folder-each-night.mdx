@@ -130,6 +130,6 @@ no run. `lastTickAt` of the automation says when it last looked.
 
 ## Limits
 
-- One time makes 10,000 runs at most. When there are more files, the ones that changed longest ago are taken, and one more run fails with the code `too_many_files`. Narrow the filter or use `changedSinceLastRun`.
+- One time makes 10,000 runs at most. When there are more files, the ones that changed longest ago are taken, and one more run fails with the code `too_many_files`. That run has no `batchId`, so it is a row of its own. Narrow the filter or use `changedSinceLastRun`.
 - A file in the folder of a pipeline is left out.
 - This is a copy and not a mirror. A file that you delete in FileFeed stays at the destination.
