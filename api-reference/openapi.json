@@ -977,7 +977,7 @@
           "mimetype": { "type": "string" },
           "metadata": { "type": "object", "additionalProperties": true },
           "status": { "$ref": "#/components/schemas/PipelineRunStatus" },
-          "pipelineDirection": { "type": "string", "enum": ["inbound", "outbound"], "nullable": true, "description": "Direction of the pipeline that produced this run. Null when the pipeline was deleted." },
+          "pipelineDirection": { "type": "string", "enum": ["inbound", "outbound", null], "nullable": true, "description": "Direction of the pipeline that produced this run. Null when the pipeline was deleted." },
           "errorMessage": { "type": "string" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
