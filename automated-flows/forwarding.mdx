@@ -113,7 +113,7 @@ remote folder.
 |---|---|
 | `accountName` | Name of the storage account, for example `acmedatalake` |
 | `container` | Name of the container |
-| `prefix` | Optional. Files are written under this folder in the container |
+| `prefix` | Optional. Files are written under this folder in the container. A part that is `.` or `..`, a backslash or a control character is refused |
 | `sasToken` or `accountKey` | One of the two |
 
 **Permission to grant:** a shared access signature (SAS) for the container
@@ -238,15 +238,18 @@ the file. None of your files is copied, and the rule does not change.
 |---|---|
 | Amazon S3 | Writes the file under the prefix, then deletes it. If the key may not delete, the test passes and the file stays in the bucket |
 | SFTP server | Writes the file to the remote folder, then deletes it. If the user may not delete, the test passes and the file stays in the folder |
-| Azure Blob Storage | Writes the file under the prefix, then deletes it. If the credential may not delete, the test passes and `notice` says where the file is |
-| Google Cloud Storage | Writes the file under the prefix, then deletes it. If the service account may not delete, the test passes and `notice` says where the file is |
+| Azure Blob Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
+| Google Cloud Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
 | SharePoint | Writes the file to the folder of the rule, then deletes it. The file goes to the recycle bin of the site. If the app may not delete, the test fails |
 | OneDrive | Writes the file to the folder of the rule, then deletes it. The file goes to the recycle bin of the OneDrive. If the app may not delete, the test fails |
 | Google Drive | Writes the file to the folder, then moves it to the trash of the shared drive. If the service account may not do that, the test fails |
 
-`notice` is `null` when the test removed its file. A test file that stayed is
-safe to delete. The dashboard shows the sentence of `notice` next to the
-result.
+For Azure Blob Storage and Google Cloud Storage, `notice` is `null` when the
+test file is gone. When the destination refused the delete, for example because
+the credential may not delete, `notice` says where the file is. When the delete
+got no clear answer, for example because it timed out, `notice` says where the
+file may still be. The file is safe to delete. The dashboard shows the sentence
+of `notice` next to the result.
 
 ```json
 {

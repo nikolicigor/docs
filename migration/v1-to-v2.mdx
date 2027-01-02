@@ -60,9 +60,8 @@ X-API-Key: sk_live_...
 FileFeed-Version: 2026-05-25
 ```
 
-Or set the default for your entire workspace in the dashboard
-(**Settings → API → Default version**). All requests that don't supply a
-header will adopt that default.
+A request with no header gets `2024-09-01`. The default version of the workspace
+in the dashboard (**Settings → API → Default version**) does not change that.
 
 If you use the SDK, **upgrade to `@filefeed/sdk@2`** — it pins the header
 automatically:
