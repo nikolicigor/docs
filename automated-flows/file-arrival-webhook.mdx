@@ -205,7 +205,7 @@ assistant uses `webhooks_test`.
 - The call comes from the address `52.204.16.46`. See [Addresses and keys](/automated-flows/addresses-and-keys).
 - The only filter is the connection. There is no filter by folder or file name; filter on `data.path` in your receiver.
 - Files that were in the folder before you added the notification are not reported.
-- A file whose name ends in `.partial` or `.filepart` is not reported. rclone and WinSCP upload under such a name and rename the file when it is complete, and the complete file is reported under its own name. So an upload that was cut sends no call. This is for SFTP connections; an email attachment with such a name is reported.
+- A file whose name ends in `.partial` or `.filepart` is not reported. rclone and WinSCP upload under such a name and rename the file when it is complete, and the complete file is reported under its own name. So an upload that was cut sends no call.
 - A file that is moved or renamed inside FileFeed is reported as a new arrival under its new path.
 
 <Warning>

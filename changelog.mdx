@@ -170,9 +170,9 @@ These shipped within `2026-05-25` and are backwards compatible:
   and the answer lists that path in the new field `keptAtSource`. The field is
   not there when there is no such file.
 - **An upload that was cut is not an arrival.** `GET /storage-events` and the
-  `FILE_UPLOADED` webhook leave out files of an SFTP connection whose name ends
-  in `.partial` or `.filepart`, the names that rclone and WinSCP use until a
-  file is complete. The complete file is reported under its own name.
+  `FILE_UPLOADED` webhook leave out files whose name ends in `.partial` or
+  `.filepart`, the names that rclone and WinSCP use until a file is complete.
+  The complete file is reported under its own name.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
