@@ -49,6 +49,12 @@ The "Connection" rename.
   now aliases for `Connection`, `CreateConnectionParams`,
   `UpdateConnectionParams`. Source-compatible — existing code keeps
   compiling.
+- **A pipeline stays on its connection.** `PATCH /pipelines/:id` with a
+  `clientId` of another connection used to answer `200`, while the files of the
+  pipeline stayed in the storage of the old one. Now the answer is `400` and
+  nothing is changed. To use the same mappings on another connection, create a
+  new pipeline there. The `clientId` that the pipeline already has is accepted.
+  This holds on every `FileFeed-Version`.
 
 ### Deprecated
 - HTTP: all `/clients/*` routes when called with `FileFeed-Version:
