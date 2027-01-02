@@ -45,6 +45,17 @@
             ]
           },
           {
+            "group": "Automations",
+            "pages": [
+              "automations/overview",
+              "automations/receive-a-feed",
+              "automations/forward-new-files",
+              "automations/tell-me-about-new-files",
+              "automations/copy-a-folder-each-night",
+              "automations/codes"
+            ]
+          },
+          {
             "group": "MCP Server",
             "pages": [
               "mcp-server/overview",

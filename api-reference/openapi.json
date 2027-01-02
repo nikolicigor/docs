@@ -3,7 +3,7 @@
   "info": {
     "title": "FileFeed API",
     "version": "2026-05-25",
-    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
+    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, automations, destinations, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
   },
   "servers": [
     { "url": "https://api.sftpsync.io" }
@@ -21,6 +21,9 @@
     { "name": "Storage Events" },
     { "name": "Storage Links" },
     { "name": "Forwarding" },
+    { "name": "Automations" },
+    { "name": "Automation Runs" },
+    { "name": "Destinations" },
     { "name": "Account" },
     { "name": "Clients (deprecated)" }
   ],
@@ -231,8 +234,8 @@
     },
     "/pipelines/{id}": {
       "get": { "tags": ["Pipelines"], "summary": "Get pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
-      "patch": { "tags": ["Pipelines"], "summary": "Update pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePipelineParams" } } } }, "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } } } },
-      "delete": { "tags": ["Pipelines"], "summary": "Delete pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" } } }
+      "patch": { "tags": ["Pipelines"], "summary": "Update pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdatePipelineParams" } } } }, "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } }, "400": { "description": "The body is refused. With the code `PIPELINE_FIXED_BY_AUTOMATION`: an automation starts the pipeline, so its connection and its direction cannot be changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationError" } } } }, "409": { "description": "An automation names the pipeline (`PIPELINE_NAMED_BY_AUTOMATION`), so it cannot be renamed. `automationId` says which.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationError" } } } } } },
+      "delete": { "tags": ["Pipelines"], "summary": "Delete pipeline", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "204": { "description": "Deleted" }, "409": { "description": "An automation names the pipeline (`PIPELINE_NAMED_BY_AUTOMATION`), so it cannot be deleted. `automationId` says which.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationError" } } } } } }
     },
     "/pipelines/{id}/toggle-active": {
       "patch": { "tags": ["Pipelines"], "summary": "Toggle pipeline active status", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Pipeline", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Pipeline" } } } } } }
@@ -679,6 +682,448 @@
         }
       }
     },
+    "/automations/enabled": {
+      "get": {
+        "tags": ["Automations"],
+        "summary": "Check whether automations are on",
+        "operationId": "getAutomationsEnabled",
+        "description": "Whether automations are on for the workspace, and which connections FileFeed watches for new files. It never answers 404.",
+        "responses": {
+          "200": { "description": "State", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationsEnabled" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" }
+        }
+      }
+    },
+    "/automations/kinds": {
+      "get": {
+        "tags": ["Automations"],
+        "summary": "List what an automation can hold",
+        "operationId": "listAutomationKinds",
+        "description": "The triggers, the steps with their settings, the variables and the limits. Answers 404 while automations are off for the workspace.",
+        "responses": {
+          "200": { "description": "Kinds", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationKinds" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/automation-templates": {
+      "get": {
+        "tags": ["Automations"],
+        "summary": "List the templates",
+        "operationId": "listAutomationTemplates",
+        "description": "Ready definitions to start from. Fill in each empty id and each empty list, add a `name`, and send it to `POST /automations` with `templateKey`. Make a feed with `POST /automations/feeds` instead. Answers 404 while automations are off for the workspace.",
+        "responses": {
+          "200": {
+            "description": "Templates",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/AutomationTemplate" } } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/automations": {
+      "get": {
+        "tags": ["Automations"],
+        "summary": "List automations",
+        "operationId": "listAutomations",
+        "description": "The automations of the workspace, oldest first. Answers 404 while automations are off for the workspace.",
+        "responses": {
+          "200": {
+            "description": "Automations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Automation" } } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Automations"],
+        "summary": "Create an automation",
+        "operationId": "createAutomation",
+        "description": "An automation is a trigger with a filter, and steps that run in order. It is paused unless `state` is `active`, and then takes the files that arrive from now on. A workspace can have up to 50. See [Automations](/automations/overview). Answers 404 while automations are off for the workspace.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateAutomationParams" },
+              "example": {
+                "name": "Acme reports to our bucket",
+                "state": "active",
+                "trigger": { "type": "file_arrived", "connectionId": "<connection id>", "folder": "reports", "patterns": ["*.csv"] },
+                "steps": [
+                  { "type": "copy_to_destination", "destinationId": "<destination id>", "folder": "{connection}/{YYYY}-{MM}" },
+                  { "type": "send_email", "to": ["admins"], "subject": "Copied: {filename}" }
+                ],
+                "onFailure": [{ "type": "send_webhook", "webhookId": "<webhook id>" }],
+                "timezone": "Europe/Belgrade"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created automation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/automations/feeds": {
+      "post": {
+        "tags": ["Automations"],
+        "summary": "Create a feed",
+        "operationId": "createAutomationFeed",
+        "description": "Makes a pipeline and the automation that runs it, both or none. Needs an SFTP connection that FileFeed hosts. When an automation takes this pipeline name on every connection, the new pipeline joins it: leave `automation` out, and `joined` is true. See [Receive a feed](/automations/receive-a-feed). Answers 404 while automations are off for the workspace.",
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFeedParams" } } } },
+        "responses": {
+          "201": { "description": "Created feed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Feed" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/automations/{id}": {
+      "get": {
+        "tags": ["Automations"],
+        "summary": "Get an automation",
+        "operationId": "getAutomation",
+        "description": "Answers 404 while automations are off for the workspace.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Automation id." }],
+        "responses": {
+          "200": { "description": "Automation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Automations"],
+        "summary": "Update an automation",
+        "operationId": "updateAutomation",
+        "description": "Every save is a new version. A run that was made before keeps the version it was made with. A save that changes which pipeline `map_to_schema` runs, or adds or removes that step, needs `trigger` in the same body. Turn it on and off with `resume` and `pause`.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Automation id." }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateAutomationParams" } } } },
+        "responses": {
+          "200": { "description": "Updated automation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      },
+      "delete": {
+        "tags": ["Automations"],
+        "summary": "Delete an automation",
+        "operationId": "deleteAutomation",
+        "description": "Deletes the automation, its versions and its runs. Files that it copied stay where they are. To stop it and keep its runs, pause it.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Automation id." }],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/automations/{id}/pause": {
+      "post": {
+        "tags": ["Automations"],
+        "summary": "Pause an automation",
+        "operationId": "pauseAutomation",
+        "description": "No new file starts a run, and the runs that wait are skipped. The attempt that is being worked on goes on.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Automation id." }],
+        "responses": {
+          "200": { "description": "Paused automation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/automations/{id}/resume": {
+      "post": {
+        "tags": ["Automations"],
+        "summary": "Turn an automation on",
+        "operationId": "resumeAutomation",
+        "description": "It takes the files that arrive from now on. With `catchUp` the files that came while it was paused run too.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Automation id." }],
+        "requestBody": { "required": false, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ResumeAutomationParams" } } } },
+        "responses": {
+          "200": { "description": "Active automation", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Automation" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/automations/{id}/runs": {
+      "post": {
+        "tags": ["Automations"],
+        "summary": "Run an automation now",
+        "operationId": "runAutomation",
+        "description": "A real run: the steps copy, send and mail. It works on a paused automation, and the filter still holds. The answer comes before the steps run: read the result with `GET /automation-runs/{id}`.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Automation id." }],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": { "schema": { "$ref": "#/components/schemas/StartAutomationRunParams" }, "example": { "path": "reports/2027-01.csv" } }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Runs that were made",
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationRunStart" } } }
+          },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/automation-runs": {
+      "get": {
+        "tags": ["Automation Runs"],
+        "summary": "List automation runs",
+        "operationId": "listAutomationRuns",
+        "description": "Newest first. One run is one file. Runs are kept for 90 days. Answers 404 while automations are off for the workspace.",
+        "parameters": [
+          { "name": "automationId", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Only runs of this automation." },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": { "$ref": "#/components/schemas/AutomationRunStatus" },
+            "description": "Only runs in this status."
+          },
+          { "name": "batchId", "in": "query", "required": false, "schema": { "type": "string" }, "description": "Only runs of this batch." },
+          {
+            "name": "groupBy",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "enum": ["batch"] },
+            "description": "`batch`: one row for each batch. A run with no batch keeps its own row."
+          },
+          {
+            "name": "from",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date-time" },
+            "description": "Made at or after this instant."
+          },
+          {
+            "name": "to",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string", "format": "date-time" },
+            "description": "Made before this instant."
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "integer", "minimum": 1, "maximum": 200, "default": 50 },
+            "description": "Page size."
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": { "type": "string" },
+            "description": "`nextCursor` of the page before, with the same other parameters."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "A page of runs",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": { "type": "array", "items": { "$ref": "#/components/schemas/AutomationRunListItem" } },
+                    "nextCursor": { "type": "string", "description": "Send it as `cursor` for the next page. Null on the last page.", "nullable": true },
+                    "batch": {
+                      "description": "Only with `batchId`: all of the batch counted, whatever the other filters.",
+                      "allOf": [{ "$ref": "#/components/schemas/AutomationRunBatch" }],
+                      "nullable": true
+                    }
+                  },
+                  "required": ["data", "nextCursor", "batch"]
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/automation-runs/{id}": {
+      "get": {
+        "tags": ["Automation Runs"],
+        "summary": "Get an automation run",
+        "operationId": "getAutomationRun",
+        "description": "A run with the steps of its version (`plan`) and every attempt (`steps`).",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Run id." }],
+        "responses": {
+          "200": { "description": "Run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationRunDetail" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      }
+    },
+    "/automation-runs/{id}/retry": {
+      "post": {
+        "tags": ["Automation Runs"],
+        "summary": "Run again",
+        "operationId": "retryAutomationRun",
+        "description": "A new run of the same file, from the first step and with the definition of now. The old run stays. Answers 409 while the run is queued or running.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Run id." }],
+        "responses": {
+          "201": { "description": "The new run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AutomationRunDetail" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" }
+        }
+      }
+    },
+    "/destinations": {
+      "get": {
+        "tags": ["Destinations"],
+        "summary": "List destinations",
+        "operationId": "listDestinations",
+        "description": "The destinations of the workspace, oldest first. Answers 404 while automations are off for the workspace.",
+        "responses": {
+          "200": {
+            "description": "Destinations",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": { "data": { "type": "array", "items": { "$ref": "#/components/schemas/Destination" } } },
+                  "required": ["data"]
+                }
+              }
+            }
+          },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "post": {
+        "tags": ["Destinations"],
+        "summary": "Create a destination",
+        "operationId": "createDestination",
+        "description": "A stored login to an S3 bucket or an SFTP server, for the step `copy_to_destination`. Nothing is written there until a test or a run. A workspace can have up to 50. Answers 404 while automations are off for the workspace.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": { "$ref": "#/components/schemas/CreateDestinationParams" },
+              "example": {
+                "name": "Acme data lake",
+                "type": "S3",
+                "s3": { "bucket": "acme-data-lake", "region": "eu-central-1", "prefix": "filefeed", "accessKeyId": "AKIA...", "secretAccessKey": "..." }
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": { "description": "Created destination", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Destination" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/destinations/{id}": {
+      "get": {
+        "tags": ["Destinations"],
+        "summary": "Get a destination",
+        "operationId": "getDestination",
+        "description": "Answers 404 while automations are off for the workspace.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Destination id." }],
+        "responses": {
+          "200": { "description": "Destination", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Destination" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" }
+        }
+      },
+      "patch": {
+        "tags": ["Destinations"],
+        "summary": "Update a destination",
+        "operationId": "updateDestination",
+        "description": "Every automation that names it uses the new settings from the next attempt on.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Destination id." }],
+        "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateDestinationParams" } } } },
+        "responses": {
+          "200": { "description": "Updated destination", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Destination" } } } },
+          "400": { "$ref": "#/components/responses/AutomationRefused" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      },
+      "delete": {
+        "tags": ["Destinations"],
+        "summary": "Delete a destination",
+        "operationId": "deleteDestination",
+        "description": "Answers 409 while an automation names it, also a paused one.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Destination id." }],
+        "responses": {
+          "204": { "description": "Deleted" },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "$ref": "#/components/responses/AutomationConflict" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
+    "/destinations/{id}/test": {
+      "post": {
+        "tags": ["Destinations"],
+        "summary": "Test a destination",
+        "operationId": "testDestination",
+        "description": "Writes a small file to the destination and then tries to remove it. A destination that does not take it is a 200 with `ok: false`, a `code` and a `message`.",
+        "parameters": [{ "name": "id", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Destination id." }],
+        "responses": {
+          "200": { "description": "Result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DestinationTestResult" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "503": { "$ref": "#/components/responses/AutomationBusy" }
+        }
+      }
+    },
     "/account": {
       "get": {
         "tags": ["Account"],
@@ -927,6 +1372,33 @@
       }
     },
     "responses": {
+      "AutomationRefused": {
+        "description": "The body is refused, and nothing was saved. `code` names the cause.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/AutomationError" },
+            "example": { "statusCode": 400, "message": "steps[0].subject: {file} is not a variable. The variables are {filename}, {name}, {ext}, {connection}, {folder}, {YYYY}, {MM}, {DD}, {HH}, {mm}, {timestamp}, {run_id}, {row_count}.", "error": "Bad Request", "code": "UNKNOWN_VARIABLE", "variable": "file", "path": "steps[0].subject" }
+          }
+        }
+      },
+      "AutomationConflict": {
+        "description": "What is there now does not allow it, and nothing was changed. `code` names the cause.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/AutomationError" },
+            "example": { "statusCode": 409, "message": "An automation of this workspace already has this name.", "error": "Conflict", "code": "NAME_TAKEN" }
+          }
+        }
+      },
+      "AutomationBusy": {
+        "description": "Nothing was changed. Try again.",
+        "content": {
+          "application/json": {
+            "schema": { "$ref": "#/components/schemas/AutomationError" },
+            "example": { "statusCode": 503, "message": "The save could not start or finish in time. Nothing was changed: try again.", "error": "Service Unavailable", "code": "WORKSPACE_BUSY" }
+          }
+        }
+      },
       "ForwardingNotReady": { "description": "Forwarding cannot store or read the secret of a destination right now. Nothing was changed. Try again later.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "BadRequest": { "description": "Bad request", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "NotFound": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
@@ -1252,6 +1724,20 @@
           "clientId": { "type": "string", "description": "Connection id this pipeline is bound to." },
           "schemaId": { "type": "string" },
           "webhooks": { "type": "array", "description": "Webhooks linked to this pipeline. Present and non-empty only when the pipeline has associated webhooks.", "items": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" }, "url": { "type": "string", "format": "uri" } } } },
+          "startedByAutomation": {
+            "type": "object",
+            "description": "Only on a pipeline that an automation starts, while automations are on for the workspace. Without this field a file in the folder of the pipeline starts it.",
+            "properties": {
+              "active": {
+                "type": "object",
+                "nullable": true,
+                "description": "The active automation that runs the pipeline. Null: none does, and the pipeline gets no runs.",
+                "properties": { "id": { "type": "string" }, "name": { "type": "string" } },
+                "required": ["id", "name"]
+              }
+            },
+            "required": ["active"]
+          },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
         },
@@ -1866,6 +2352,739 @@
         "required": ["shareLinks", "activityLog", "forwarding", "emailInbox", "sshKeys", "teamMembers"]
       },
 
+      "AutomationTriggerFileArrived": {
+        "type": "object",
+        "description": "A file arrives in storage: over SFTP, by email, through the dashboard, the API or an upload link.",
+        "properties": {
+          "type": { "type": "string", "enum": ["file_arrived"] },
+          "connectionId": { "type": "string", "description": "The connection whose files it takes. Null or left out: every connection.", "nullable": true },
+          "folder": { "type": "string", "example": "reports", "description": "Only files in this folder of the connection. Null or left out: every folder.", "nullable": true },
+          "subfolders": { "type": "boolean", "default": true, "description": "Also files in the folders below `folder`.", "nullable": true },
+          "patterns": {
+            "type": "array",
+            "description": "File name patterns with `*` and `?`. A file passes when one matches, in any letter case. An empty list or left out: every name.",
+            "maxItems": 20,
+            "example": ["*.csv"],
+            "items": { "type": "string", "maxLength": 255 },
+            "nullable": true
+          },
+          "minSize": { "type": "integer", "minimum": 0, "description": "Smallest size in bytes.", "nullable": true },
+          "maxSize": { "type": "integer", "minimum": 0, "description": "Largest size in bytes.", "nullable": true }
+        },
+        "required": ["type"]
+      },
+      "AutomationTriggerManual": {
+        "type": "object",
+        "description": "Only `POST /automations/{id}/runs`, or **Run now** in the dashboard, starts it.",
+        "properties": {
+          "type": { "type": "string", "enum": ["manual"] },
+          "connectionId": { "type": "string", "description": "The connection whose files it takes. Null or left out: every connection.", "nullable": true },
+          "folder": { "type": "string", "example": "reports", "description": "Only files in this folder of the connection. Null or left out: every folder.", "nullable": true },
+          "subfolders": { "type": "boolean", "default": true, "description": "Also files in the folders below `folder`.", "nullable": true },
+          "patterns": {
+            "type": "array",
+            "description": "File name patterns with `*` and `?`. A file passes when one matches, in any letter case. An empty list or left out: every name.",
+            "maxItems": 20,
+            "example": ["*.csv"],
+            "items": { "type": "string", "maxLength": 255 },
+            "nullable": true
+          },
+          "minSize": { "type": "integer", "minimum": 0, "description": "Smallest size in bytes.", "nullable": true },
+          "maxSize": { "type": "integer", "minimum": 0, "description": "Largest size in bytes.", "nullable": true }
+        },
+        "required": ["type"]
+      },
+      "AutomationTriggerSchedule": {
+        "type": "object",
+        "description": "At the times of a rule, one run for each file that passes the filter at that time.",
+        "properties": {
+          "type": { "type": "string", "enum": ["schedule"] },
+          "rule": { "type": "string", "example": "FREQ=DAILY;BYHOUR=6;BYMINUTE=0", "description": "An iCalendar recurrence rule with `FREQ` (`MINUTELY`, `HOURLY`, `DAILY`, `WEEKLY`), `INTERVAL`, `BYDAY`, `BYHOUR` and `BYMINUTE`. The times are in the `timezone` of the automation and at least 15 minutes apart." },
+          "startsOn": { "type": "string", "example": "2027-01-31", "description": "The day that an `INTERVAL` of 2 or more days or weeks is counted from. Needed with such an interval.", "nullable": true },
+          "olderThanDays": { "type": "integer", "minimum": 0, "maximum": 3650, "description": "Only files that last changed this many days ago or earlier. Not together with `changedSinceLastRun`.", "nullable": true },
+          "changedSinceLastRun": { "type": "boolean", "default": false, "description": "Only files that changed since the last time of the schedule. The first time takes every file.", "nullable": true },
+          "connectionId": { "type": "string", "description": "The connection whose files it takes. Null or left out: every connection.", "nullable": true },
+          "folder": { "type": "string", "example": "reports", "description": "Only files in this folder of the connection. Null or left out: every folder.", "nullable": true },
+          "subfolders": { "type": "boolean", "default": true, "description": "Also files in the folders below `folder`.", "nullable": true },
+          "patterns": {
+            "type": "array",
+            "description": "File name patterns with `*` and `?`. A file passes when one matches, in any letter case. An empty list or left out: every name.",
+            "maxItems": 20,
+            "example": ["*.csv"],
+            "items": { "type": "string", "maxLength": 255 },
+            "nullable": true
+          },
+          "minSize": { "type": "integer", "minimum": 0, "description": "Smallest size in bytes.", "nullable": true },
+          "maxSize": { "type": "integer", "minimum": 0, "description": "Largest size in bytes.", "nullable": true }
+        },
+        "required": ["type", "rule"]
+      },
+      "AutomationTrigger": {
+        "description": "What starts a run, and which files it takes. In an answer every setting is written out. `GET /automations/kinds` lists the kinds and their settings.",
+        "oneOf": [
+          { "$ref": "#/components/schemas/AutomationTriggerFileArrived" },
+          { "$ref": "#/components/schemas/AutomationTriggerManual" },
+          { "$ref": "#/components/schemas/AutomationTriggerSchedule" }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": { "file_arrived": "#/components/schemas/AutomationTriggerFileArrived", "manual": "#/components/schemas/AutomationTriggerManual", "schedule": "#/components/schemas/AutomationTriggerSchedule" }
+        }
+      },
+      "AutomationStepCopyToDestination": {
+        "type": "object",
+        "description": "Copy the file to a destination. A copy replaces a file of the same name there.",
+        "properties": {
+          "type": { "type": "string", "enum": ["copy_to_destination"] },
+          "destinationId": { "type": "string", "description": "The destination to copy to." },
+          "file": {
+            "type": "string",
+            "enum": ["input", "output", null],
+            "default": "input",
+            "description": "`input` is the file of the run. `output` is the file that `map_to_schema` wrote.",
+            "nullable": true
+          },
+          "folder": { "type": "string", "maxLength": 512, "example": "{connection}/{folder}", "description": "The folder below the root of the destination. Takes variables. Null or left out: the root.", "nullable": true },
+          "name": { "type": "string", "maxLength": 512, "default": "{filename}", "description": "The name of the copy. Takes variables.", "nullable": true }
+        },
+        "required": ["type", "destinationId"]
+      },
+      "AutomationStepMapToSchema": {
+        "type": "object",
+        "description": "Run a pipeline on the file. It is the first step, and there is one at most. The pipeline must be one that an automation starts: `POST /automations/feeds` makes it.",
+        "properties": {
+          "type": { "type": "string", "enum": ["map_to_schema"] },
+          "pipelineId": { "type": "string", "description": "The pipeline to run. Send this or `pipelineName`, not both.", "nullable": true },
+          "pipelineName": { "type": "string", "maxLength": 255, "example": "payroll", "description": "The pipeline of this name on the connection of the file.", "nullable": true }
+        },
+        "required": ["type"]
+      },
+      "AutomationStepSendWebhook": {
+        "type": "object",
+        "description": "Call a webhook of the workspace.",
+        "properties": { "type": { "type": "string", "enum": ["send_webhook"] }, "webhookId": { "type": "string", "description": "A webhook of the workspace." } },
+        "required": ["type", "webhookId"]
+      },
+      "AutomationStepSendEmail": {
+        "type": "object",
+        "description": "Send a mail. Each address gets its own message.",
+        "properties": {
+          "type": { "type": "string", "enum": ["send_email"] },
+          "to": {
+            "type": "array",
+            "description": "Email addresses, or `admins` for the admins of the workspace.",
+            "minItems": 1,
+            "maxItems": 10,
+            "example": ["admins"],
+            "items": { "type": "string" }
+          },
+          "subject": { "type": "string", "maxLength": 200, "example": "Copied: {filename}", "description": "Takes variables. Null or left out: the standard subject.", "nullable": true },
+          "text": { "type": "string", "maxLength": 5000, "description": "Takes variables. Null or left out: the standard text.", "nullable": true }
+        },
+        "required": ["type", "to"]
+      },
+      "AutomationStep": {
+        "description": "One thing that a run does. In an answer every setting is written out. `GET /automations/kinds` lists the kinds and their settings; a kind with `available: false` cannot run yet.",
+        "oneOf": [
+          { "$ref": "#/components/schemas/AutomationStepCopyToDestination" },
+          { "$ref": "#/components/schemas/AutomationStepMapToSchema" },
+          { "$ref": "#/components/schemas/AutomationStepSendWebhook" },
+          { "$ref": "#/components/schemas/AutomationStepSendEmail" }
+        ],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": { "copy_to_destination": "#/components/schemas/AutomationStepCopyToDestination", "map_to_schema": "#/components/schemas/AutomationStepMapToSchema", "send_webhook": "#/components/schemas/AutomationStepSendWebhook", "send_email": "#/components/schemas/AutomationStepSendEmail" }
+        }
+      },
+      "AutomationFailureStep": {
+        "description": "A step that `onFailure` can hold.",
+        "oneOf": [{ "$ref": "#/components/schemas/AutomationStepSendWebhook" }, { "$ref": "#/components/schemas/AutomationStepSendEmail" }],
+        "discriminator": {
+          "propertyName": "type",
+          "mapping": { "send_webhook": "#/components/schemas/AutomationStepSendWebhook", "send_email": "#/components/schemas/AutomationStepSendEmail" }
+        }
+      },
+      "Automation": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string", "description": "Unique in the workspace." },
+          "description": { "type": "string", "nullable": true },
+          "state": { "type": "string", "enum": ["paused", "active"], "description": "`paused`: no new file starts a run." },
+          "trigger": { "$ref": "#/components/schemas/AutomationTrigger" },
+          "connectionName": { "type": "string", "description": "Name of the connection of the trigger. Null: every connection.", "nullable": true },
+          "steps": { "type": "array", "description": "They run in this order.", "items": { "$ref": "#/components/schemas/AutomationStep" } },
+          "onFailure": {
+            "type": "array",
+            "description": "Steps that run once when a run is given up.",
+            "items": { "$ref": "#/components/schemas/AutomationFailureStep" }
+          },
+          "maxRetries": { "type": "integer", "description": "How often a failed run is tried again." },
+          "notify": { "type": "array", "description": "Who gets a mail when a run is given up. Empty: nobody.", "items": { "type": "string" } },
+          "timezone": { "type": "string" },
+          "templateKey": { "type": "string", "description": "Key of the template it was made from. See `GET /automation-templates`.", "nullable": true },
+          "version": { "type": "integer", "description": "Plus one on each save. A pause or a turn-on keeps the number." },
+          "activeFrom": { "type": "string", "format": "date-time", "description": "Only files found at or after this instant start a run. Null: never turned on.", "nullable": true },
+          "nextRunAt": { "type": "string", "format": "date-time", "description": "The next time of a schedule. Null while it is paused and for another trigger. A time in the past runs as soon as it can.", "nullable": true },
+          "lastTickAt": { "type": "string", "format": "date-time", "description": "When a schedule last looked for files, also when it found none. Null for another trigger.", "nullable": true },
+          "canTurnOn": { "type": "boolean", "description": "The trigger and every step can run, so it can be turned on." },
+          "notAvailable": { "type": "array", "description": "The kinds in it that cannot run yet.", "items": { "type": "string" } },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": [
+          "id",
+          "name",
+          "description",
+          "state",
+          "trigger",
+          "connectionName",
+          "steps",
+          "onFailure",
+          "maxRetries",
+          "notify",
+          "timezone",
+          "templateKey",
+          "version",
+          "activeFrom",
+          "nextRunAt",
+          "lastTickAt",
+          "canTurnOn",
+          "notAvailable",
+          "createdAt",
+          "updatedAt"
+        ]
+      },
+      "CreateAutomationParams": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string", "maxLength": 120, "description": "Unique in the workspace." },
+          "state": {
+            "type": "string",
+            "enum": ["paused", "active"],
+            "default": "paused",
+            "description": "A new automation is paused unless this says `active`."
+          },
+          "trigger": { "$ref": "#/components/schemas/AutomationTrigger" },
+          "steps": {
+            "type": "array",
+            "description": "They run in this order.",
+            "minItems": 1,
+            "maxItems": 10,
+            "items": { "$ref": "#/components/schemas/AutomationStep" }
+          },
+          "description": { "type": "string", "maxLength": 500, "nullable": true },
+          "onFailure": {
+            "type": "array",
+            "description": "Steps that run once when a run is given up.",
+            "maxItems": 5,
+            "items": { "$ref": "#/components/schemas/AutomationFailureStep" },
+            "nullable": true
+          },
+          "maxRetries": { "type": "integer", "minimum": 0, "maximum": 5, "default": 5, "description": "How often a failed run is tried again.", "nullable": true },
+          "notify": {
+            "type": "array",
+            "description": "Who gets a mail when a run is given up, at most one a day (UTC) for each automation: email addresses, or `admins` for the admins of the workspace. An empty list: nobody. Left out: `[\"admins\"]`.",
+            "maxItems": 10,
+            "example": ["admins"],
+            "items": { "type": "string" },
+            "nullable": true
+          },
+          "timezone": { "type": "string", "default": "UTC", "example": "Europe/Belgrade", "description": "The time zone of the dates in variables and of the times of a schedule, from the IANA list.", "nullable": true },
+          "templateKey": { "type": "string", "description": "Key of the template it was made from. See `GET /automation-templates`.", "nullable": true }
+        },
+        "required": ["name", "trigger", "steps"]
+      },
+      "UpdateAutomationParams": {
+        "type": "object",
+        "description": "Only what is sent changes. `trigger`, `steps` and `onFailure` are each replaced whole. Null for another setting is back to its default.",
+        "properties": {
+          "name": { "type": "string", "maxLength": 120, "description": "Unique in the workspace." },
+          "trigger": { "$ref": "#/components/schemas/AutomationTrigger" },
+          "steps": { "type": "array", "minItems": 1, "maxItems": 10, "items": { "$ref": "#/components/schemas/AutomationStep" } },
+          "description": { "type": "string", "maxLength": 500, "nullable": true },
+          "onFailure": {
+            "type": "array",
+            "description": "Steps that run once when a run is given up.",
+            "maxItems": 5,
+            "items": { "$ref": "#/components/schemas/AutomationFailureStep" },
+            "nullable": true
+          },
+          "maxRetries": { "type": "integer", "minimum": 0, "maximum": 5, "default": 5, "description": "How often a failed run is tried again.", "nullable": true },
+          "notify": {
+            "type": "array",
+            "description": "Who gets a mail when a run is given up, at most one a day (UTC) for each automation: email addresses, or `admins` for the admins of the workspace. An empty list: nobody. Left out: `[\"admins\"]`.",
+            "maxItems": 10,
+            "example": ["admins"],
+            "items": { "type": "string" },
+            "nullable": true
+          },
+          "timezone": { "type": "string", "default": "UTC", "example": "Europe/Belgrade", "description": "The time zone of the dates in variables and of the times of a schedule, from the IANA list.", "nullable": true }
+        }
+      },
+      "FeedAutomationParams": {
+        "type": "object",
+        "description": "The automation of a new feed: what `POST /automations` takes, without the trigger and the step `map_to_schema`.",
+        "properties": {
+          "name": { "type": "string", "maxLength": 120, "description": "Left out: made from the names of the pipeline and the connection." },
+          "state": { "type": "string", "enum": ["paused", "active"], "default": "paused" },
+          "allConnections": { "type": "boolean", "default": false, "description": "True: it takes the feed of this pipeline name on every connection, so a later feed of the same name joins it.", "nullable": true },
+          "patterns": {
+            "type": "array",
+            "description": "File name patterns. Left out: every file of the folder.",
+            "maxItems": 20,
+            "example": ["*.csv"],
+            "items": { "type": "string", "maxLength": 255 },
+            "nullable": true
+          },
+          "minSize": { "type": "integer", "minimum": 0, "description": "Smallest size in bytes.", "nullable": true },
+          "maxSize": { "type": "integer", "minimum": 0, "description": "Largest size in bytes.", "nullable": true },
+          "steps": {
+            "type": "array",
+            "description": "What runs after the mapping. `map_to_schema` is put first by the API, so an error counts these from `steps[1]`.",
+            "maxItems": 9,
+            "items": { "$ref": "#/components/schemas/AutomationStep" },
+            "nullable": true
+          },
+          "description": { "type": "string", "maxLength": 500, "nullable": true },
+          "onFailure": {
+            "type": "array",
+            "description": "Steps that run once when a run is given up.",
+            "maxItems": 5,
+            "items": { "$ref": "#/components/schemas/AutomationFailureStep" },
+            "nullable": true
+          },
+          "maxRetries": { "type": "integer", "minimum": 0, "maximum": 5, "default": 5, "description": "How often a failed run is tried again.", "nullable": true },
+          "notify": {
+            "type": "array",
+            "description": "Who gets a mail when a run is given up, at most one a day (UTC) for each automation: email addresses, or `admins` for the admins of the workspace. An empty list: nobody. Left out: `[\"admins\"]`.",
+            "maxItems": 10,
+            "example": ["admins"],
+            "items": { "type": "string" },
+            "nullable": true
+          },
+          "timezone": { "type": "string", "default": "UTC", "example": "Europe/Belgrade", "description": "The time zone of the dates in variables and of the times of a schedule, from the IANA list.", "nullable": true },
+          "templateKey": { "type": "string", "description": "Key of the template it was made from. See `GET /automation-templates`.", "nullable": true }
+        }
+      },
+      "CreateFeedParams": {
+        "type": "object",
+        "properties": {
+          "connectionId": { "type": "string", "description": "An SFTP connection that FileFeed hosts." },
+          "pipelineName": { "type": "string", "maxLength": 255, "example": "payroll", "description": "Name of the pipeline, and of its folder in the connection: one folder name with no slash. Unique on the connection." },
+          "schemaId": { "type": "string" },
+          "mappings": { "$ref": "#/components/schemas/PipelineMappings" },
+          "webhookIds": {
+            "type": "array",
+            "description": "Webhooks that the pipeline itself calls, as on `POST /pipelines`.",
+            "maxItems": 50,
+            "items": { "type": "string" },
+            "nullable": true
+          },
+          "automation": {
+            "nullable": true,
+            "description": "Left out or null: a paused automation that only maps, or join the one that takes this pipeline name on every connection.",
+            "allOf": [{ "$ref": "#/components/schemas/FeedAutomationParams" }]
+          }
+        },
+        "required": ["connectionId", "pipelineName", "schemaId", "mappings"]
+      },
+      "Feed": {
+        "type": "object",
+        "properties": {
+          "pipeline": { "$ref": "#/components/schemas/Pipeline" },
+          "automation": { "$ref": "#/components/schemas/Automation" },
+          "joined": { "type": "boolean", "description": "True: the automation was there and takes this pipeline name on every connection. Every step of it now runs for this connection too." },
+          "message": { "type": "string", "description": "What was done and what is left to do, in words." }
+        },
+        "required": ["pipeline", "automation", "joined", "message"]
+      },
+      "AutomationLimits": {
+        "type": "object",
+        "properties": {
+          "maxAutomations": { "type": "integer" },
+          "maxSteps": { "type": "integer" },
+          "maxFailureSteps": { "type": "integer" },
+          "maxRetries": { "type": "integer" }
+        },
+        "required": ["maxAutomations", "maxSteps", "maxFailureSteps", "maxRetries"]
+      },
+      "AutomationsEnabled": {
+        "type": "object",
+        "properties": {
+          "enabled": { "type": "boolean", "description": "Automations are on for the workspace. When false the other routes of automations and destinations answer 404." },
+          "canManage": { "type": "boolean", "description": "`enabled`, and the caller may create and change automations." },
+          "automationsEnabled": { "type": "boolean", "description": "The switch of automations alone." },
+          "storageEventsEnabled": { "type": "boolean", "description": "The switch of arrival detection alone. Null while `automationsEnabled` is false.", "nullable": true },
+          "sweeperEnabled": { "type": "boolean", "description": "FileFeed looks for new files." },
+          "connections": {
+            "type": "array",
+            "description": "Every connection of the workspace. Empty when `enabled` is false.",
+            "items": {
+              "type": "object",
+              "properties": {
+                "id": { "type": "string" },
+                "name": { "type": "string" },
+                "type": { "type": "string", "enum": ["SFTP", "EMAIL"] },
+                "swept": { "type": "boolean", "description": "False: FileFeed does not watch this storage, so a file that arrives there starts no run." }
+              },
+              "required": ["id", "name", "type", "swept"]
+            }
+          },
+          "limits": { "$ref": "#/components/schemas/AutomationLimits" }
+        },
+        "required": ["enabled", "canManage", "automationsEnabled", "storageEventsEnabled", "sweeperEnabled", "connections", "limits"]
+      },
+      "AutomationKindField": {
+        "type": "object",
+        "properties": {
+          "name": { "type": "string" },
+          "type": { "type": "string", "enum": ["id", "string", "text", "string[]", "number", "boolean"] },
+          "required": { "type": "boolean" },
+          "variables": { "type": "boolean", "description": "Variables such as `{filename}` are filled in." },
+          "description": { "type": "string" }
+        },
+        "required": ["name", "type", "required", "variables", "description"]
+      },
+      "AutomationKinds": {
+        "type": "object",
+        "properties": {
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string", "description": "The value of `type` in a definition." },
+                "label": { "type": "string" },
+                "available": { "type": "boolean", "description": "False: an automation with it can be saved and not turned on." },
+                "fields": { "type": "array", "items": { "$ref": "#/components/schemas/AutomationKindField" } }
+              },
+              "required": ["type", "label", "available", "fields"]
+            }
+          },
+          "steps": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "type": { "type": "string", "description": "The value of `type` in a definition." },
+                "label": { "type": "string" },
+                "available": { "type": "boolean", "description": "False: an automation with it can be saved and not turned on." },
+                "fields": { "type": "array", "items": { "$ref": "#/components/schemas/AutomationKindField" } },
+                "onFailure": { "type": "boolean", "description": "`onFailure` can hold it." }
+              },
+              "required": ["type", "label", "available", "fields", "onFailure"]
+            }
+          },
+          "variables": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string", "description": "Written in curly brackets: `{filename}`." },
+                "description": { "type": "string" },
+                "needsMapStep": { "type": "boolean", "description": "Known only after `map_to_schema` in the same automation." }
+              },
+              "required": ["name", "description", "needsMapStep"]
+            }
+          },
+          "limits": { "$ref": "#/components/schemas/AutomationLimits" }
+        },
+        "required": ["triggers", "steps", "variables", "limits"]
+      },
+      "AutomationTemplate": {
+        "type": "object",
+        "properties": {
+          "key": { "type": "string", "example": "forward_new_files", "description": "Send it as `templateKey` when you save an automation made from it." },
+          "name": { "type": "string" },
+          "description": { "type": "string" },
+          "available": { "type": "boolean", "description": "False: it holds a trigger or a step that cannot run yet." },
+          "definition": {
+            "type": "object",
+            "description": "The definition to start from. An empty id (`\"\"`) or an empty list is a field to fill in.",
+            "properties": {
+              "trigger": { "type": "object" },
+              "steps": { "type": "array", "items": { "type": "object" } },
+              "onFailure": { "type": "array", "items": { "type": "object" } }
+            },
+            "required": ["trigger", "steps"]
+          }
+        },
+        "required": ["key", "name", "description", "available", "definition"]
+      },
+      "StartAutomationRunParams": {
+        "type": "object",
+        "properties": {
+          "path": { "type": "string", "maxLength": 1024, "example": "reports/2027-01.csv", "description": "One file: its path inside the connection. Send this or `folder`.", "nullable": true },
+          "folder": { "type": "string", "maxLength": 1024, "example": "reports", "description": "One run for each file in this folder and below it that the filter takes. Empty: the whole connection. At most 1,000 runs, from a folder of at most 10,000 files.", "nullable": true },
+          "connectionId": { "type": "string", "description": "The connection that holds the file. Needed when the trigger names none.", "nullable": true }
+        }
+      },
+      "AutomationRunStart": {
+        "type": "object",
+        "properties": {
+          "count": { "type": "integer", "description": "Runs that were made." },
+          "runIds": { "type": "array", "items": { "type": "string" } },
+          "batchId": { "type": "string", "description": "The same on every run of a start over a folder. Null for one file.", "nullable": true },
+          "leftOut": { "type": "integer", "description": "Files of the folder that the filter leaves out. 0 for one file." },
+          "paused": { "type": "boolean", "description": "The automation is paused. The runs go ahead once." },
+          "message": { "type": "string", "description": "What happened, in one sentence." }
+        },
+        "required": ["count", "runIds", "batchId", "leftOut", "paused", "message"]
+      },
+      "AutomationRunStatus": {
+        "type": "string",
+        "enum": ["queued", "running", "done", "failed", "skipped"],
+        "description": "`queued`: it waits, also between two attempts; `errorCode` is then the last failure. `failed`: given up, final. `skipped`: it did not run, and `skipReason` says why."
+      },
+      "AutomationRun": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "automationId": { "type": "string" },
+          "automationName": { "type": "string" },
+          "version": { "type": "integer", "description": "The version of the automation that the run executes." },
+          "trigger": { "type": "string", "description": "What started it: `file_arrived`, `schedule`, `manual` (a person in the dashboard), `api` (a call with an API key) or `retry` (run again)." },
+          "batchId": { "type": "string", "nullable": true },
+          "retryOfRunId": { "type": "string", "description": "The run that it repeats.", "nullable": true },
+          "connectionId": { "type": "string", "nullable": true },
+          "connectionName": { "type": "string", "nullable": true },
+          "path": { "type": "string", "description": "Path of the file inside the connection, as it was when the run was made.", "nullable": true },
+          "filename": { "type": "string", "nullable": true },
+          "size": { "type": "integer", "description": "Bytes.", "nullable": true },
+          "etag": { "type": "string", "nullable": true },
+          "status": { "$ref": "#/components/schemas/AutomationRunStatus" },
+          "skipReason": { "type": "string", "description": "`file_gone`, `file_changed`, `file_too_new` or `automation_paused`.", "nullable": true },
+          "skipMessage": { "type": "string", "description": "`skipReason` in one sentence.", "nullable": true },
+          "attempts": { "type": "integer", "description": "Attempts so far, the interrupted ones included." },
+          "nextAttemptAt": { "type": "string", "format": "date-time", "description": "When a queued run is due. Null in every other status.", "nullable": true },
+          "stepIndex": { "type": "integer", "description": "The step it is at, counted from 0. The ones before it are done." },
+          "errorCode": { "type": "string", "example": "destination_auth_failed", "description": "A code of a fixed list. See [Codes](/automations/codes).", "nullable": true },
+          "error": { "type": "string", "description": "`errorCode` in one sentence.", "nullable": true },
+          "pipelineRunId": { "type": "string", "description": "The pipeline run that `map_to_schema` made. Read its rows with `GET /files/pipeline-runs/{id}`.", "nullable": true },
+          "startedById": { "type": "string", "description": "The user who started it. Null: nobody did.", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "startedAt": { "type": "string", "format": "date-time", "description": "When the first step began.", "nullable": true },
+          "finishedAt": { "type": "string", "format": "date-time", "description": "For a failed run the time it was given up.", "nullable": true }
+        },
+        "required": [
+          "id",
+          "automationId",
+          "automationName",
+          "version",
+          "trigger",
+          "batchId",
+          "retryOfRunId",
+          "connectionId",
+          "connectionName",
+          "path",
+          "filename",
+          "size",
+          "etag",
+          "status",
+          "skipReason",
+          "skipMessage",
+          "attempts",
+          "nextAttemptAt",
+          "stepIndex",
+          "errorCode",
+          "error",
+          "pipelineRunId",
+          "startedById",
+          "createdAt",
+          "startedAt",
+          "finishedAt"
+        ]
+      },
+      "AutomationRunBatch": {
+        "type": "object",
+        "nullable": true,
+        "description": "The runs of one batch, counted.",
+        "properties": {
+          "id": { "type": "string" },
+          "total": { "type": "integer" },
+          "queued": { "type": "integer" },
+          "retrying": { "type": "integer", "description": "How many of `queued` have failed before and wait for their next attempt." },
+          "running": { "type": "integer" },
+          "done": { "type": "integer" },
+          "failed": { "type": "integer" },
+          "skipped": { "type": "integer" },
+          "summary": { "type": "string", "example": "14 files: 13 done, 1 failed" }
+        },
+        "required": ["id", "total", "queued", "retrying", "running", "done", "failed", "skipped", "summary"]
+      },
+      "AutomationRunListItem": {
+        "allOf": [
+          { "$ref": "#/components/schemas/AutomationRun" },
+          {
+            "type": "object",
+            "description": "`batch` is there with `groupBy=batch`: the batch that this row stands for. Null otherwise.",
+            "properties": { "batch": { "$ref": "#/components/schemas/AutomationRunBatch" } },
+            "required": ["batch"]
+          }
+        ]
+      },
+      "AutomationRunDetail": {
+        "allOf": [
+          { "$ref": "#/components/schemas/AutomationRun" },
+          {
+            "type": "object",
+            "properties": {
+              "plan": {
+                "type": "array",
+                "description": "Every step of the version, also the ones that were not reached.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "list": { "type": "string", "enum": ["steps", "onFailure"] },
+                    "index": { "type": "integer", "description": "The place in that list, counted from 0." },
+                    "type": { "type": "string" }
+                  },
+                  "required": ["list", "index", "type"]
+                }
+              },
+              "steps": {
+                "type": "array",
+                "description": "One row for each attempt of a step, oldest first.",
+                "items": {
+                  "type": "object",
+                  "properties": {
+                    "list": { "type": "string", "enum": ["steps", "onFailure"] },
+                    "index": { "type": "integer", "description": "The place in that list, counted from 0." },
+                    "type": { "type": "string" },
+                    "attempt": { "type": "integer" },
+                    "status": { "type": "string", "enum": ["running", "done", "failed"] },
+                    "startedAt": { "type": "string", "format": "date-time" },
+                    "finishedAt": { "type": "string", "format": "date-time", "nullable": true },
+                    "output": { "type": "object", "nullable": true, "additionalProperties": true, "description": "What the step did or was answered: where a copy went, the HTTP status of a webhook." },
+                    "errorCode": { "type": "string", "nullable": true },
+                    "error": { "type": "string", "description": "`errorCode` in one sentence.", "nullable": true }
+                  },
+                  "required": ["list", "index", "type", "attempt", "status", "startedAt", "finishedAt", "output", "errorCode", "error"]
+                }
+              }
+            },
+            "required": ["plan", "steps"]
+          }
+        ]
+      },
+      "ResumeAutomationParams": {
+        "type": "object",
+        "properties": { "catchUp": { "type": "boolean", "default": false, "description": "Also run the files that came while the automation was paused." } }
+      },
+      "AutomationError": {
+        "type": "object",
+        "properties": {
+          "statusCode": { "type": "integer" },
+          "message": { "type": "string", "description": "One sentence that names the cause. When the body has the wrong shape it can be a list of sentences, with no `code`." },
+          "error": { "type": "string" },
+          "code": { "type": "string", "example": "UNKNOWN_VARIABLE", "description": "A fixed code. See [Codes](/automations/codes)." },
+          "path": { "type": "string", "example": "steps[1].folder", "description": "The part of the body that is wrong." },
+          "errors": { "type": "array", "description": "Every fault, with `INVALID_DEFINITION`.", "items": { "type": "string" } },
+          "fields": { "type": "array", "description": "The secrets to send again, with `SECRET_REQUIRED`.", "items": { "type": "string" } },
+          "automationId": { "type": "string", "description": "The automation that is in the way." },
+          "automationName": { "type": "string" },
+          "automations": {
+            "type": "array",
+            "description": "The automations that use the destination, with `DESTINATION_IN_USE`.",
+            "items": { "type": "object", "properties": { "id": { "type": "string" }, "name": { "type": "string" } }, "required": ["id", "name"] }
+          }
+        },
+        "required": ["statusCode", "message", "error"]
+      },
+      "DestinationType": { "type": "string", "enum": ["S3", "SFTP"] },
+      "DestinationS3": {
+        "type": "object",
+        "nullable": true,
+        "description": "An S3 destination as returned. The secret access key is never part of it.",
+        "properties": {
+          "endpoint": { "type": "string", "description": "The address of storage that is not Amazon S3. Null: Amazon S3.", "nullable": true },
+          "bucket": { "type": "string" },
+          "region": { "type": "string" },
+          "prefix": { "type": "string", "description": "Empty for the root of the bucket, else a prefix that ends in `/`." },
+          "accessKeyId": { "type": "string" },
+          "hasSecretAccessKey": { "type": "boolean", "description": "A secret access key is stored." }
+        },
+        "required": ["endpoint", "bucket", "region", "prefix", "accessKeyId", "hasSecretAccessKey"]
+      },
+      "DestinationS3Input": {
+        "type": "object",
+        "properties": {
+          "endpoint": { "type": "string", "example": "https://s3.example.com", "description": "For storage that speaks the S3 API and is not Amazon S3: its `https` address, without the bucket. Null, empty or left out: Amazon S3.", "nullable": true },
+          "bucket": { "type": "string", "example": "acme-data-lake" },
+          "region": { "type": "string", "example": "eu-central-1", "description": "The region of the bucket. With an `endpoint`, as the provider writes it, such as `auto`." },
+          "prefix": { "type": "string", "description": "Optional. Files are written under this folder in the bucket.", "example": "filefeed/payroll" },
+          "accessKeyId": { "type": "string", "description": "Access key ID of a user that may write (`s3:PutObject`) to the bucket and prefix." },
+          "secretAccessKey": { "type": "string", "description": "Write-only. Never returned." }
+        },
+        "required": ["bucket", "region", "accessKeyId", "secretAccessKey"]
+      },
+      "Destination": {
+        "type": "object",
+        "description": "A stored login to an S3 bucket or an SFTP server. It says that a secret is stored, and never the secret.",
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "type": { "$ref": "#/components/schemas/DestinationType" },
+          "s3": { "$ref": "#/components/schemas/DestinationS3" },
+          "sftp": { "$ref": "#/components/schemas/ForwardingSftpDestination" },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" }
+        },
+        "required": ["id", "name", "type", "s3", "sftp", "createdAt", "updatedAt"]
+      },
+      "CreateDestinationParams": {
+        "type": "object",
+        "description": "Send the block that belongs to `type`, and not the other one.",
+        "properties": {
+          "name": { "type": "string", "maxLength": 100, "example": "Acme data lake" },
+          "type": { "$ref": "#/components/schemas/DestinationType" },
+          "s3": { "$ref": "#/components/schemas/DestinationS3Input" },
+          "sftp": { "$ref": "#/components/schemas/ForwardingSftpInput" }
+        },
+        "required": ["name", "type"]
+      },
+      "UpdateDestinationParams": {
+        "type": "object",
+        "description": "Only what is sent changes, and a secret that is left out stays as stored. Another `endpoint`, `bucket` or `accessKeyId`, or another `host`, `port` or `username`, needs the secret again. Another `type` needs its whole block.",
+        "properties": {
+          "name": { "type": "string", "maxLength": 100 },
+          "type": { "$ref": "#/components/schemas/DestinationType" },
+          "s3": {
+            "type": "object",
+            "properties": {
+              "endpoint": { "type": "string", "example": "https://s3.example.com", "description": "For storage that speaks the S3 API and is not Amazon S3: its `https` address, without the bucket. Null, empty or left out: Amazon S3.", "nullable": true },
+              "bucket": { "type": "string", "example": "acme-data-lake" },
+              "region": { "type": "string", "example": "eu-central-1", "description": "The region of the bucket. With an `endpoint`, as the provider writes it, such as `auto`." },
+              "prefix": { "type": "string", "description": "Optional. Files are written under this folder in the bucket.", "example": "filefeed/payroll" },
+              "accessKeyId": { "type": "string", "description": "Access key ID of a user that may write (`s3:PutObject`) to the bucket and prefix." },
+              "secretAccessKey": { "type": "string", "description": "Write-only. Leave out to keep the stored one." }
+            }
+          },
+          "sftp": {
+            "type": "object",
+            "properties": {
+              "host": { "type": "string", "description": "DNS name or IP address, without scheme, port or path.", "example": "sftp.acme.example" },
+              "port": { "type": "integer", "minimum": 1, "maximum": 65535 },
+              "username": { "type": "string" },
+              "password": { "type": "string", "description": "Write-only. Leave out to keep the stored one." },
+              "privateKey": { "type": "string", "description": "Write-only. Leave out to keep the stored one." },
+              "passphrase": { "type": "string", "description": "Write-only. Leave out to keep the stored one." },
+              "remoteDir": { "type": "string", "description": "Optional. Files are written under this folder." }
+            }
+          }
+        }
+      },
+      "DestinationTestResult": {
+        "type": "object",
+        "properties": {
+          "ok": { "type": "boolean" },
+          "code": { "type": "string", "example": "destination_auth_failed", "description": "The code that a step of a run would have. Null when `ok`.", "nullable": true },
+          "message": { "type": "string", "description": "The sentence for that code.", "nullable": true },
+          "durationMs": { "type": "integer" }
+        },
+        "required": ["ok", "code", "message", "durationMs"]
+      },
       "StorageEventsEnabled": {
         "type": "object",
         "properties": {

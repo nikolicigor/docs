@@ -1,0 +1,184 @@
+---
+title: "Forward every new file"
+description: "A template: each file that arrives is copied to your own S3 bucket or SFTP server"
+---
+
+Each file that arrives in FileFeed is copied to a destination of yours. The
+file in FileFeed stays.
+
+## 1. Make a destination
+
+A destination is a stored login to an S3 bucket or an SFTP server. Many
+automations can use the same one.
+
+In the dashboard, make it in the step **Copy to a destination**, or under
+**Automations > Destinations**. With the API:
+
+<CodeGroup>
+
+```bash S3
+curl -s -X POST https://api.sftpsync.io/destinations \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "name": "Acme data lake",
+    "type": "S3",
+    "s3": {
+      "bucket": "acme-data-lake",
+      "region": "eu-central-1",
+      "prefix": "filefeed",
+      "accessKeyId": "AKIA...",
+      "secretAccessKey": "..."
+    }
+  }'
+```
+
+```bash SFTP
+curl -s -X POST https://api.sftpsync.io/destinations \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "name": "Acme server",
+    "type": "SFTP",
+    "sftp": {
+      "host": "sftp.example.com",
+      "port": 22,
+      "username": "filefeed",
+      "password": "...",
+      "remoteDir": "/incoming"
+    }
+  }'
+```
+
+```ts TypeScript
+import FileFeed from '@filefeed/sdk';
+
+const filefeed = new FileFeed({ apiKey: process.env.FILEFEED_API_KEY! });
+
+const destination = await filefeed.destinations.create({
+  name: 'Acme data lake',
+  type: 'S3',
+  s3: {
+    bucket: 'acme-data-lake',
+    region: 'eu-central-1',
+    prefix: 'filefeed',
+    accessKeyId: 'AKIA...',
+    secretAccessKey: process.env.ACME_S3_SECRET!,
+  },
+});
+```
+
+</CodeGroup>
+
+<Note>The SDK methods on this page need `@filefeed/sdk` 2.9.0 or later.</Note>
+
+- **S3.** Use the key of an IAM user that may do `s3:PutObject` on the bucket and the prefix, and nothing more.
+- **S3 storage that is not Amazon S3.** Add `s3.endpoint`, the `https` address of the storage without the bucket, such as `https://s3.example.com`. Take the region from your provider. The storage must take the bucket in the path: `https://s3.example.com/bucket/key`.
+- **SFTP.** Sign in with a password or with a private key (`privateKey`, and `passphrase` if it has one). If your firewall has a list of allowed addresses, add [the address FileFeed connects from](/automated-flows/addresses-and-keys).
+
+The secret is stored encrypted and never returned. To change the bucket, the
+key id, the endpoint, the host, the port or the username later, send the secret
+again. Without it the answer is `400` with the code `SECRET_REQUIRED`.
+
+## 2. Test it
+
+```bash
+curl -s -X POST "https://api.sftpsync.io/destinations/<destination id>/test" \
+  -H "X-API-Key: $API_KEY"
+```
+
+FileFeed writes a small file to the destination and then tries to remove it. The
+answer is a `200` in both cases. `ok` says if it went well:
+
+```json
+{
+  "ok": false,
+  "code": "destination_auth_failed",
+  "message": "The destination rejected the credentials",
+  "durationMs": 412
+}
+```
+
+## 3. Make the automation
+
+In the dashboard, choose **New automation**, then **Forward every new file**.
+Pick the destination and choose **Save and turn on**. With the API:
+
+<CodeGroup>
+
+```bash curl
+curl -s -X POST https://api.sftpsync.io/automations \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "name": "Forward every new file",
+    "templateKey": "forward_new_files",
+    "state": "active",
+    "trigger": { "type": "file_arrived" },
+    "steps": [
+      {
+        "type": "copy_to_destination",
+        "destinationId": "<destination id>",
+        "folder": "{connection}/{folder}",
+        "name": "{filename}"
+      }
+    ]
+  }'
+```
+
+```ts TypeScript
+await filefeed.automations.create({
+  name: 'Forward every new file',
+  templateKey: 'forward_new_files',
+  state: 'active',
+  trigger: { type: 'file_arrived' },
+  steps: [
+    {
+      type: 'copy_to_destination',
+      destinationId: destination.id,
+      folder: '{connection}/{folder}',
+      name: '{filename}',
+    },
+  ],
+});
+```
+
+</CodeGroup>
+
+This takes every file of every connection. To take less, add `connectionId`,
+`folder` or `patterns` to `trigger`. See
+[The filter](/automations/overview#the-filter).
+
+## Where the copy goes
+
+`folder` is below the prefix of the bucket or the remote folder of the server.
+With the settings above, `reports/may.csv` of the connection Acme goes to
+`filefeed/Acme/reports/may.csv`.
+
+<Warning>
+A copy replaces a file of the same name. Two clients can both send
+`report.csv`. Keep `{connection}` and `{folder}` in `folder`, so that one does
+not replace the other. To keep every version of a file that comes each day, put
+the date in too: `{connection}/{YYYY}-{MM}-{DD}`, or `{name}-{timestamp}.{ext}`
+as the `name`.
+</Warning>
+
+## When a copy fails
+
+It is tried again, as in
+[When a step fails](/automations/overview#when-a-step-fails). The login is read
+again at each attempt, so a corrected password helps a run that waits.
+
+| `errorCode` | What to do |
+|---|---|
+| `destination_auth_failed` | Correct the key or the password of the destination |
+| `destination_access_denied` | The login works and may not write there. Give it the right |
+| `destination_not_found` | The bucket does not exist, or it is in another region |
+| `destination_unreachable`, `destination_timeout` | The server did not answer. Look at its firewall |
+| `too_large` | The file is over the size limit of a copy. It is not tried again |
+| `source_changed` | The file was uploaded again before the copy. The new version has a run of its own |
+
+Every code is in [Codes](/automations/codes).
+
+## What is refused
+
+- FileFeed's own SFTP server as a destination. A copy there would arrive as a new file and start the automation again.
+- An address that is not public.
+- The delete of a destination that an automation names, also a paused one. The answer is a `409` with the code `DESTINATION_IN_USE`, and `automations` has the names.

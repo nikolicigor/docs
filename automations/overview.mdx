@@ -1,0 +1,358 @@
+---
+title: "Automations"
+description: "Copy, map, send or mail each file that arrives: the triggers, the steps, the variables, what happens on a failure, and the limits"
+---
+
+An automation says what FileFeed does with a file. It has three parts:
+
+1. **A trigger.** What starts it: a file arrives, a time comes, or a person or a call to the API asks for it.
+2. **A filter.** Which files it takes: the connection, the folder, the file name, the size.
+3. **Steps.** What is done with the file. They run in order, from first to last.
+
+One run handles one file. Ten files that arrive are ten runs, and each run has
+its own result.
+
+<Note>
+  Automations are switched on for each workspace. `GET /automations/enabled`
+  answers with `"enabled": true` when they are on for yours. When the value is
+  `false`, every other route of this page answers 404.
+</Note>
+
+## Start from a template
+
+| Template | What it does |
+|---|---|
+| [Receive a feed](/automations/receive-a-feed) | Each file becomes rows in the shape of your schema |
+| [Forward every new file](/automations/forward-new-files) | Each file is copied to your S3 bucket or SFTP server |
+| [Tell me about every new file](/automations/tell-me-about-new-files) | Each file sends a mail or calls a webhook |
+| [Copy a folder each night](/automations/copy-a-folder-each-night) | The files of a folder are copied at a fixed time |
+
+In the dashboard, open **Automations**, choose **New automation** and pick one.
+You can change every part of it after. `GET /automation-templates` gives the
+same templates as JSON. One with `"available": false` has a part that cannot run
+yet.
+
+## Make one with the API
+
+This one takes each new `.csv` file in the folder `reports` of one connection,
+copies it to a bucket, and mails the admins of the workspace.
+
+<CodeGroup>
+
+```bash curl
+curl -s -X POST https://api.sftpsync.io/automations \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "name": "Acme reports to our bucket",
+    "trigger": {
+      "type": "file_arrived",
+      "connectionId": "<connection id>",
+      "folder": "reports",
+      "patterns": ["*.csv"]
+    },
+    "steps": [
+      {
+        "type": "copy_to_destination",
+        "destinationId": "<destination id>",
+        "folder": "{connection}/{YYYY}-{MM}"
+      },
+      { "type": "send_email", "to": ["admins"], "subject": "Copied: {filename}" }
+    ]
+  }'
+```
+
+```ts TypeScript
+import FileFeed from '@filefeed/sdk';
+
+const filefeed = new FileFeed({ apiKey: process.env.FILEFEED_API_KEY! });
+
+const automation = await filefeed.automations.create({
+  name: 'Acme reports to our bucket',
+  trigger: {
+    type: 'file_arrived',
+    connectionId: '<connection id>',
+    folder: 'reports',
+    patterns: ['*.csv'],
+  },
+  steps: [
+    {
+      type: 'copy_to_destination',
+      destinationId: '<destination id>',
+      folder: '{connection}/{YYYY}-{MM}',
+    },
+    { type: 'send_email', to: ['admins'], subject: 'Copied: {filename}' },
+  ],
+});
+```
+
+</CodeGroup>
+
+<Note>The SDK methods on this page need `@filefeed/sdk` 2.9.0 or later.</Note>
+
+A new automation is paused. Try it on one file first. This is a real run: it
+copies the file and sends the mail.
+
+<CodeGroup>
+
+```bash curl
+curl -s -X POST "https://api.sftpsync.io/automations/<automation id>/runs" \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{ "path": "reports/2027-01.csv" }'
+```
+
+```ts TypeScript
+const { runIds } = await filefeed.automations.run(automation.id, {
+  path: 'reports/2027-01.csv',
+});
+```
+
+</CodeGroup>
+
+The answer comes before the steps run. Read the result with
+`GET /automation-runs/{id}`. Then turn the automation on:
+
+<CodeGroup>
+
+```bash curl
+curl -s -X POST "https://api.sftpsync.io/automations/<automation id>/resume" \
+  -H "X-API-Key: $API_KEY"
+```
+
+```ts TypeScript
+const run = await filefeed.automationRuns.retrieve(runIds[0]);
+if (run.status === 'done') await filefeed.automations.resume(automation.id);
+```
+
+</CodeGroup>
+
+To make it active at once, send `"state": "active"` when you create it.
+
+## Triggers
+
+| `type` | What starts a run |
+|---|---|
+| `file_arrived` | A file arrives in a connection: over SFTP, by email, in the dashboard, with the API or through an upload link |
+| `schedule` | A time of a rule. Each file that passes the filter at that time gets a run |
+| `manual` | Only **Run now** in the dashboard, or `POST /automations/{id}/runs` |
+
+**Run now** works for every trigger, also while the automation is paused. It
+takes one file (`path`) or each file of a folder (`folder`). The filter holds
+there too.
+
+### A file arrives
+
+FileFeed looks at the storage of each connection about once a minute, so a run
+starts about a minute after the upload ends.
+
+Only files that arrive after you turned the automation on start a run.
+
+### A schedule
+
+```json
+{
+  "type": "schedule",
+  "rule": "FREQ=WEEKLY;BYDAY=MO,FR;BYHOUR=18;BYMINUTE=30",
+  "connectionId": "<connection id>",
+  "folder": "reports"
+}
+```
+
+`rule` is a small part of the iCalendar recurrence rule:
+
+| Part | Values |
+|---|---|
+| `FREQ` | `MINUTELY`, `HOURLY`, `DAILY` or `WEEKLY` |
+| `INTERVAL` | Every how many. Minutes: 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 480, 720 or 1440. Hours: 1, 2, 3, 4, 6, 8, 12 or 24 |
+| `BYDAY` | Days: `MO`, `TU`, `WE`, `TH`, `FR`, `SA`, `SU` |
+| `BYHOUR`, `BYMINUTE` | The time of day |
+
+- Two times are at least 15 minutes apart.
+- The times are in the `timezone` of the automation. The default is `UTC`.
+- An `INTERVAL` of 2 or more days or weeks needs `startsOn`, the day it is counted from, such as `"2027-01-31"`.
+- **Every time takes every file that passes the filter**, also one that it took the time before. Set `changedSinceLastRun` to `true` to take only files that changed since the last time. The first time still takes every file.
+- `olderThanDays` takes only files that last changed that many days ago or earlier. Use it or `changedSinceLastRun`, not both.
+- A time that passed while FileFeed was down runs once when it is back.
+- When the clock goes forward and the time does not exist that night, it runs an hour later. When the clock goes back and the time comes twice, a daily or weekly rule runs the first time only.
+
+`nextRunAt` of the automation is its next time.
+
+## The filter
+
+These settings are part of `trigger`. Each one can be left out.
+
+| Setting | Meaning | Left out |
+|---|---|---|
+| `connectionId` | The connection | Every connection, those made later too |
+| `folder` | A folder inside the connection | Every folder |
+| `subfolders` | `false` leaves out the folders below `folder` | `true` |
+| `patterns` | File names with `*` and `?`, such as `["*.csv", "*.xlsx"]`. One match is enough. Upper and lower case are the same. 20 at most | Every name |
+| `minSize`, `maxSize` | The size in bytes | Every size |
+
+## Steps
+
+| `type` | What it does |
+|---|---|
+| `map_to_schema` | Runs a pipeline on the file. It must be the first step. See [Receive a feed](/automations/receive-a-feed) |
+| `copy_to_destination` | Copies the file to an S3 bucket or an SFTP server. See [Forward every new file](/automations/forward-new-files) |
+| `send_webhook` | Calls a webhook of the workspace. See [Tell me about every new file](/automations/tell-me-about-new-files) |
+| `send_email` | Sends a mail. `to` takes addresses, and `admins` for the admins of the workspace |
+
+An automation has 1 to 10 steps. `GET /automations/kinds` lists the steps with
+all their settings. Your file stays where it is: none of these steps changes or
+removes it.
+
+## Variables
+
+`folder` and `name` of a copy, and `subject` and `text` of a mail, take
+variables in curly brackets. For the file `reports/may.csv` of the connection
+Acme:
+
+| Variable | Value |
+|---|---|
+| `{filename}` | `may.csv` |
+| `{name}` | `may` |
+| `{ext}` | `csv` |
+| `{connection}` | `Acme` |
+| `{folder}` | `reports`. Empty for a file in the top folder |
+| `{YYYY}`, `{MM}`, `{DD}`, `{HH}`, `{mm}` | The date and the time, such as `2027`, `01`, `31`, `06`, `05` |
+| `{timestamp}` | Date and time in one, such as `20270131-060500` |
+| `{run_id}` | The id of the run |
+| `{row_count}` | The number of rows. Only after `map_to_schema` |
+
+The date and the time are those of the moment the run was made, in the
+`timezone` of the automation. They stay the same when the run is tried again.
+An unknown variable is refused when you save.
+
+## When a step fails
+
+A failed step ends the attempt. The steps before it stay done. The next attempt
+goes on from the step that failed.
+
+1. **It is tried again** 1 minute, 5 minutes, 30 minutes, 2 hours and 12 hours after the failed attempt. `maxRetries` (0 to 5) sets how often. Some causes cannot get better by waiting, such as a webhook that was deleted. Then the run is given up at once. `map_to_schema` is tried once.
+2. **It is given up** after the last attempt, or when the next one would start more than 24 hours after the run was made. The status of the run is then `failed`.
+3. **A mail goes out** to the addresses in `notify`. The default is `["admins"]`, and `[]` is nobody. One automation sends this mail at most once a day (UTC), for the first run it gives up.
+4. **The steps in `onFailure` run**, once each. They can be `send_webhook` and `send_email`, 5 at most.
+
+```json
+{
+  "maxRetries": 3,
+  "notify": ["ops@example.com"],
+  "onFailure": [{ "type": "send_webhook", "webhookId": "<webhook id>" }]
+}
+```
+
+<Warning>
+A webhook or a mail can go out twice in a rare case: when FileFeed stops in the
+moment after it was sent. Each call of a webhook holds `data.automation.runId`.
+It is the same on every attempt, so use it to drop a repeat.
+</Warning>
+
+### The event `AUTOMATION_RUN_FAILED`
+
+`send_webhook` in `onFailure` sends this body:
+
+```json
+{
+  "event": "AUTOMATION_RUN_FAILED",
+  "timestamp": "2027-01-02T10:00:00.412Z",
+  "workspaceId": "6f1c0c5e-6f0e-4f43-9a55-0d0f6f6b1c11",
+  "data": {
+    "automation": {
+      "id": "3b1f0a52-8a52-4a7e-9a35-6d2c1f1f0a11",
+      "name": "Acme reports to our bucket",
+      "runId": "a7d0c1de-51c5-4a0b-8b0e-1f0f5a9d7c22"
+    },
+    "file": {
+      "connectionId": "c2a4d2d0-7f1b-4d1c-8f0e-2f6a1b0c9d33",
+      "connectionName": "Acme",
+      "path": "reports/2027-01.csv",
+      "filename": "2027-01.csv",
+      "size": 48213,
+      "etag": "9b2cf535f27731c974343645a3985328"
+    },
+    "step": { "index": 0, "type": "copy_to_destination" },
+    "code": "destination_auth_failed",
+    "error": "The destination rejected the credentials",
+    "attempts": 6,
+    "failedAt": "2027-01-02T10:00:00.000Z"
+  },
+  "text": "Automation Acme reports to our bucket gave up on file reports/2027-01.csv"
+}
+```
+
+- `step.index` counts from 0. `step` is `null` when no step had started.
+- `file` is `null` when the run has no file.
+- `code` is one of a [fixed list](/automations/codes#codes-of-a-run).
+
+The headers and the signature are those of every webhook. See
+[Check the signature](/automated-flows/file-arrival-webhook#check-the-signature).
+
+## Look at the runs
+
+<CodeGroup>
+
+```bash curl
+curl -s "https://api.sftpsync.io/automation-runs?status=failed" \
+  -H "X-API-Key: $API_KEY"
+```
+
+```ts TypeScript
+const failed = await filefeed.automationRuns.list({ status: 'failed' });
+for (const run of failed.data) {
+  console.log(run.automationName, run.path, run.errorCode, run.error);
+}
+```
+
+</CodeGroup>
+
+| `status` | Meaning |
+|---|---|
+| `queued` | It waits. With an `errorCode` it failed before, and `nextAttemptAt` is the time of the next attempt |
+| `running` | A step is being worked on |
+| `done` | Every step is done |
+| `failed` | Given up |
+| `skipped` | It did not run, and `skipReason` says why |
+
+`GET /automation-runs/{id}` shows each attempt of each step.
+`POST /automation-runs/{id}/retry` makes a new run of the same file, from the
+first step and with the steps of now. Runs are kept for 90 days.
+
+## Change, pause and delete
+
+- **Change.** `PATCH /automations/{id}` changes what you send and keeps the rest. `trigger`, `steps` and `onFailure` are each replaced whole. A run that was made before keeps the steps it was made with.
+- **Pause.** `POST /automations/{id}/pause`. No new file starts a run, and the runs that wait are skipped.
+- **Turn on again.** `POST /automations/{id}/resume`. It starts from now. With `{ "catchUp": true }` the files that came during the pause run too.
+- **Delete.** `DELETE /automations/{id}` removes the automation and its runs. The files that it copied stay.
+
+Admins and owners can do this. A member can look at automations and runs. A user
+who is limited to some connections has no access.
+
+## What the trigger does not see
+
+- **Files that were there before.** Use **Run now** on the file or on its folder.
+- **A file in the folder of a pipeline.** The pipeline takes it. Only the automation whose `map_to_schema` runs that pipeline gets it.
+- **A connection that FileFeed does not watch.** In the answer of `GET /automations/enabled` each connection has `swept`. With `false`, a file that arrives there starts nothing.
+- **A download or a delete.** Only a new file starts a run.
+
+A file that is uploaded again under the same name is a new file. So is one that
+you move or rename inside FileFeed: it arrives under its new path.
+
+## Limits
+
+| What | Limit |
+|---|---|
+| Automations in a workspace | 50 |
+| Destinations in a workspace | 50 |
+| Steps | 10, and 5 in `onFailure` |
+| Addresses in one mail step | 10 |
+| Mail steps of one automation | 200 a day (UTC) |
+| One copy | 15 minutes, and a [size limit](/automations/codes#codes-of-a-run) (`too_large`) |
+| **Run now** on a folder | 1,000 runs, from a folder of 10,000 files at most |
+| One time of a schedule | 10,000 runs. With more files, one run fails with `too_many_files` |
+| Runs are kept | 90 days |
+
+## With an assistant
+
+With the [MCP server](/mcp-server/overview) connected, ask for it in words, for
+example: "Copy each file that Acme uploads to our bucket." See the tools in
+[Available Tools](/mcp-server/tools#automations).

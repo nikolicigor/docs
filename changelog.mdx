@@ -142,6 +142,19 @@ These shipped within `2026-05-25` and are backwards compatible:
   Storage events, links and forwarding can be off for a workspace. Their routes
   then answer `404`, except `/storage-events/enabled`, `/storage-links/enabled`
   and `/storage-forwarding/enabled`, which say so.
+- **Automations.** Copy, map, send or mail each file that arrives, or the files
+  of a folder at a fixed time. New routes: `/automations`, `/automations/feeds`,
+  `/automation-templates`, `/automation-runs` and `/destinations`. They answer
+  `404` while automations are off for the workspace, except
+  `/automations/enabled`, which says so. See
+  [Automations](/automations/overview).
+  - New webhook event `AUTOMATION_RUN_FAILED`, sent by a step in `onFailure`.
+  - `FILE_UPLOADED` and `FILE_PROCESSED` have `data.automation` when a step of an
+    automation sends them.
+  - A pipeline that an automation starts has the field `startedByAutomation`.
+  - 18 new MCP tools, in the group `automations`.
+  - `@filefeed/sdk@2.9.0`: the resources `automations`, `automationRuns` and
+    `destinations`.
 - **Aggregated field mappings** <sub>limited availability</sub>. A pipeline
   field mapping can now combine **multiple** source columns into one target —
   `{ sources, target, delimiter? }` — joined in order by `delimiter` (default a

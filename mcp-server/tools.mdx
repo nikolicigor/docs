@@ -1,11 +1,11 @@
 ---
 title: "Available Tools"
-description: "The 82 tools of the hosted FileFeed MCP server, by group"
+description: "The 100 tools of the hosted FileFeed MCP server, by group"
 ---
 
 ## Tool Reference
 
-The hosted MCP server at `https://api.sftpsync.io/mcp` has **82 tools** in 14 groups: 37 read, 45 write, and 13 of the write tools delete something. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
+The hosted MCP server at `https://api.sftpsync.io/mcp` has **100 tools** in 16 groups: 43 read, 57 write, and 15 of the write tools delete something. When automations are off for the workspace, the 18 tools for automations and destinations are not listed. Every tool carries the MCP annotations `readOnlyHint` and `destructiveHint`, so a client can ask for confirmation before a change.
 
 The **Kind** column says what a tool does to the workspace:
 
@@ -113,6 +113,42 @@ Tool group: `storage`
 | `forwarding_rules_test` | write | Test forwarding destination |
 | `forwarding_deliveries_list` | read | List forwarding deliveries |
 | `forwarding_deliveries_retry` | write | Retry failed forwarding delivery |
+
+## Automations
+
+Tool group: `automations`
+
+These tools, and the ones for destinations below, are listed only when
+[automations](/automations/overview) are on for the workspace, and not for a
+user who is limited to some connections.
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `automations_list` | read | List automations |
+| `automations_retrieve` | read | Get automation |
+| `automations_create` | write | Create automation |
+| `automations_create_feed` | write | Create a feed: a pipeline and its automation |
+| `automations_update` | write | Update automation |
+| `automations_pause` | write | Pause automation |
+| `automations_resume` | write | Turn on automation |
+| `automations_run` | write | Run automation now |
+| `automations_remove` | write, deletes | Delete automation |
+| `automation_runs_list` | read | List automation runs |
+| `automation_runs_retrieve` | read | Get automation run |
+| `automation_runs_retry` | write | Run automation again |
+| `automation_templates_list` | read | List automation templates |
+
+## Destinations
+
+Tool group: `automations`
+
+| Tool | Kind | What it does |
+|---|---|---|
+| `destinations_list` | read | List destinations |
+| `destinations_create` | write | Create destination |
+| `destinations_update` | write | Update destination |
+| `destinations_test` | write | Test destination |
+| `destinations_remove` | write, deletes | Delete destination |
 
 ## Schemas
 
