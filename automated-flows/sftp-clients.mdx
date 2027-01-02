@@ -280,8 +280,8 @@ change in between.
 
 A part that stays is not an arrival: it gets no row in Activity and no webhook
 call. The complete file gets both under its own name. The same is true for
-WinSCP, which uses names that end in `.filepart`. To remove the parts that
-stay, run this when no upload runs:
+the `.filepart` files that WinSCP uses for larger files. To remove the
+`.partial` files that stay, run this when no upload runs:
 
 ```bash
 rclone delete filefeed:exports --include "*.partial"
