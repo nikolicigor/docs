@@ -1,0 +1,322 @@
+---
+title: "Single sign-on"
+description: "Connect your company's identity provider with OpenID Connect, so that your teammates sign in to the FileFeed dashboard through it"
+---
+
+With single sign-on your teammates sign in to the dashboard through the identity
+provider of your company. FileFeed works with every provider that speaks OpenID
+Connect: Okta, Microsoft Entra ID, Google Workspace, OneLogin, Auth0 and others.
+
+<Note>
+Single sign-on is switched on per workspace. If your dashboard has no page
+**Single sign-on** under Settings, ask us to switch it on.
+</Note>
+
+## What you need
+
+- The role admin in your FileFeed workspace.
+- The right to register an application at your identity provider.
+- The email domains of your company, for example `acme.com`.
+
+## The values your provider asks for
+
+| What | Value |
+|---|---|
+| Protocol | OpenID Connect, authorization code flow |
+| Application type | Web application with a client secret |
+| Redirect address | `https://api.sftpsync.io/auth/sso/callback` |
+| Scopes | `openid email profile` |
+
+The redirect address is the same for every workspace. The page **Single sign-on**
+in the dashboard shows it with a **Copy** button. Take it from there.
+
+FileFeed sends a PKCE challenge (`S256`), a `state` and a `nonce` with every
+sign-in. It accepts ID tokens signed with RS256, PS256, ES256 or EdDSA and their
+longer forms. A token signed with a shared secret (HS256) is refused.
+
+## Set it up
+
+<Steps>
+  <Step title="Copy the redirect address">
+    In the dashboard open **Single sign-on** under Settings and copy the redirect
+    address.
+  </Step>
+  <Step title="Register FileFeed at your provider">
+    Create a web application for OpenID Connect and enter the redirect address.
+    The steps for [Okta](#okta), [Microsoft Entra ID](#microsoft-entra-id) and
+    [Google Workspace](#google-workspace) are below. Note the issuer, the client
+    ID and the client secret.
+  </Step>
+  <Step title="Enter the values in FileFeed">
+    Fill in **Issuer**, **Client ID**, **Client secret** and **Allowed email
+    domains**. See [The fields](#the-fields).
+  </Step>
+  <Step title="Test">
+    Click **Test**. FileFeed reads the settings of your provider and says in plain
+    words what is wrong, if anything. See [What Test checks](#what-test-checks).
+  </Step>
+  <Step title="Switch it on">
+    Set **Status** to **On** and click **Save**. The login page of your workspace
+    now shows the button **Sign in with single sign-on**.
+  </Step>
+  <Step title="Sign in once yourself">
+    Open the login page of your workspace in a private window and sign in through
+    your provider. You are an admin, so FileFeed then asks for your password
+    once. See [Who can sign in](#who-can-sign-in). Keep **Sign-in rule** on
+    **Single sign-on or password** until this works.
+  </Step>
+</Steps>
+
+## Okta
+
+The names below are the ones Okta uses in its guide for the Classic Engine. In
+other editions of Okta they can differ a little.
+
+1. In the Admin Console go to **Applications**, then **Applications**, and click
+   **Create App Integration**.
+2. Select **OIDC - OpenID Connect** as the sign-in method and **Web Application**
+   as the application type. Click **Next**.
+3. As **Grant type** keep **Authorization code**.
+4. Under **Sign-in redirect URIs** enter the redirect address of FileFeed.
+5. Under **Assignments** choose who may use the application. Okta signs in only
+   people who are assigned to it, directly or through a group.
+6. Save. On the **General** tab, the section **Client Credentials** shows the
+   client ID and the client secret.
+
+The issuer is your Okta domain, for example `https://acme.okta.com`. If your
+company uses a custom authorization server for sign-in, the issuer is
+`https://acme.okta.com/oauth2/default`, or ends in the ID of that server.
+
+There is nothing to switch on for the email address. When Okta leaves it out of
+the ID token, FileFeed asks Okta's userinfo endpoint for it. The address of the
+person must be verified at Okta.
+
+Okta's own pages:
+[create an OIDC app integration](https://help.okta.com/en-us/content/topics/apps/apps_app_integration_wizard_oidc.htm),
+[authorization servers](https://developer.okta.com/docs/concepts/auth-servers/).
+
+## Microsoft Entra ID
+
+1. In the Microsoft Entra admin center go to **Entra ID**, then **App
+   registrations**, and click **New registration**.
+2. Enter a name. Under **Supported account types** choose **Single tenant only**.
+   Click **Register**.
+3. Copy the **Application (client) ID** from the overview. This is the client ID.
+   Copy the **Directory (tenant) ID** too.
+4. Open **Authentication**, click **Add a platform** and select **Web**. Under
+   **Redirect URIs** enter the redirect address of FileFeed.
+5. Open **Certificates & secrets**, then **Client secrets**, and click **New
+   client secret**. Copy the **Value** at once. Entra ID shows it only this one
+   time.
+
+The issuer is `https://login.microsoftonline.com/<tenant ID>/v2.0`, with the
+Directory (tenant) ID of step 3. FileFeed refuses an issuer with `common`,
+`organizations` or `consumers` in the place of the tenant ID, and the tenant of
+personal Microsoft accounts: those addresses are not one company.
+
+Three things to know about Entra ID:
+
+- A client secret of Entra ID expires, after 24 months at the latest. Enter the
+  new secret in FileFeed before the old one ends, or sign-in stops on that day.
+- FileFeed needs the email address of the person. Entra ID sends it only for a
+  user who has an email address in the directory. A user without one is refused.
+- There is nothing to switch on for `email_verified`. Entra ID has no such
+  claim, and for an issuer of one tenant, in the form above, FileFeed accepts a
+  sign-in without it. If your tenant puts the optional claim `xms_edov` into the
+  ID token, it must be the boolean `true`.
+
+Microsoft's own pages:
+[register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app),
+[OpenID Connect on the Microsoft identity platform](https://learn.microsoft.com/en-us/entra/identity-platform/v2-protocols-oidc),
+[add credentials](https://learn.microsoft.com/en-us/entra/identity-platform/how-to-add-credentials).
+
+## Google Workspace
+
+1. In the Google Cloud console open **Google Auth Platform**, then **Clients**,
+   and click **Create client**.
+2. Select the application type **Web application**.
+3. Under **Authorized redirect URIs** enter the redirect address of FileFeed.
+4. Click **Create**. Copy the client ID and the client secret now. Later the
+   console shows only the last four characters of the secret.
+5. In the section **Audience** set the user type to **Internal**, so that only
+   members of your organization can use the client.
+
+The issuer is `https://accounts.google.com`.
+
+With Google, FileFeed also checks the claim `hd`, the Google Workspace domain of
+the account. It must be one of your allowed email domains. A private Google
+account is refused, also when it uses an address of your company. There is
+nothing to switch on for the email address: Google sends `email_verified` in the
+ID token.
+
+Google's own pages:
+[manage OAuth clients](https://support.google.com/cloud/answer/15549257),
+[manage the audience](https://support.google.com/cloud/answer/15549945),
+[OpenID Connect](https://developers.google.com/identity/openid-connect/openid-connect).
+
+## Other providers
+
+Any provider works that publishes a discovery document at
+`<issuer>/.well-known/openid-configuration`, offers the authorization code flow
+and accepts a client secret at its token endpoint. Register a web application,
+enter the redirect address, allow the scopes `openid email profile`, and enter
+the issuer exactly as the provider shows it.
+
+The provider must also confirm the email address of the person. See
+[The confirmed email address](#the-confirmed-email-address) for the exact rule.
+
+- Auth0 sends the claim `email_verified` with the scope `email`. There is nothing
+  to switch on.
+- OneLogin leaves the claim out until you switch it on: a custom user attribute
+  `email_verified` with the value `true` for each person, and a parameter
+  `email_verified` of the application that is mapped to it. See
+  [OneLogin's guide](https://developers.onelogin.com/openid-connect/guides/email-verified).
+- With any other provider, look for a setting that sends `email_verified` in the
+  ID token or at the userinfo endpoint. One of the two is enough.
+
+## The fields
+
+| Field | What to enter |
+|---|---|
+| Issuer | The `https` address of your provider, exactly as the provider shows it. |
+| Client ID | The ID the provider gave the application. |
+| Client secret | The secret of the application. FileFeed stores it encrypted and never shows it again. Leave the field empty to keep the saved one. |
+| Allowed email domains | One domain per line, at least one. Only a person with an email address in one of them can sign in. Public mail domains such as `gmail.com` are refused. |
+| Status | **On** shows the button on the login page of your workspace. **Off** hides it and keeps your settings. |
+| Sign-in rule | See [The sign-in rule](#the-sign-in-rule). |
+
+When you change the issuer or the client ID, enter the client secret again in
+the same save. A saved secret is only ever sent with the issuer and the client
+ID it was entered for. After such a change FileFeed matches each person again
+at their next sign-in, as at a first sign-in.
+
+## What Test checks
+
+**Test** reads the discovery document and the signing keys of the issuer in the
+form, also before you save. It checks that:
+
+- the issuer is an `https` address on the public internet and answers
+- the document names the same issuer, letter for letter
+- the provider offers the authorization code flow and accepts a client secret
+- it signs ID tokens with an accepted algorithm and publishes its keys
+
+It does not check the client ID and the client secret. Those are used at the
+first sign-in, so sign in once yourself after you save.
+
+## Who can sign in
+
+A sign-in through your provider is accepted when all of this holds:
+
+- The provider sends the email address of the person, and it is in one of your
+  allowed email domains.
+- The provider confirms the address. See
+  [The confirmed email address](#the-confirmed-email-address).
+- The person is not removed from your team.
+
+At the first sign-in FileFeed looks for the person by email address, in your
+workspace only:
+
+1. A teammate with the role member and that address keeps the account and is
+   signed in.
+2. An admin or owner with that address is not signed in on the word of the
+   provider alone. The login page asks for the password of the account, and for
+   the authenticator code when the account has two-factor authentication. After
+   that one sign-in, single sign-on works for the account.
+3. A person you invited as a member and who has not accepted yet joins with the
+   role member.
+4. A person you invited as an admin accepts through the link in the invite
+   email, which sets a password. Then point 2 applies.
+5. Anyone else gets a new account with the role member.
+
+An account that is not a teammate, such as a client user, is never signed in
+through your provider.
+
+From then on FileFeed knows the person by the identifier your provider sends
+(`sub`), not by the email address. A changed email address at the provider does
+not create a second account.
+
+When you make a member an admin, point 2 applies to that person at the next
+single sign-on: the login page asks for the password once.
+
+A person you removed from the team stays refused, also when the provider still
+lets them in. Removing a person at your provider stops their next sign-in; to
+take them off the list, remove them on the **Team** page too.
+
+### The confirmed email address
+
+- When the ID token has `email`, FileFeed uses that address and the
+  `email_verified` next to it. When only `email_verified` is missing, FileFeed
+  asks the userinfo endpoint of your provider for it.
+- When the ID token has no `email`, both values come from the userinfo endpoint,
+  and an `email_verified` in the ID token does not count.
+- `email_verified` must be `true`, as a boolean or as the text `"true"`. Any
+  other value is refused.
+- When neither place has the claim, the sign-in is refused. The one exception is
+  Microsoft Entra ID, which has no such claim: for an issuer of one tenant
+  FileFeed accepts a sign-in without it, and asks the userinfo endpoint only for
+  a missing address.
+- The userinfo endpoint must name the same person (`sub`) as the ID token and
+  answer with plain JSON. A signed or encrypted answer is not supported. When it
+  names another email address than the ID token, its `email_verified` does not
+  count.
+
+## The sign-in rule
+
+| Rule | What it means |
+|---|---|
+| Single sign-on or password | Everyone can sign in through your provider, and also with a password, Google or GitHub. This is the default. |
+| Single sign-on only for members | People with the role member sign in through your provider only. Their password, Google and GitHub sign-in are refused with a message that names single sign-on. |
+
+The rule does not apply to admins and owners. An admin who has a password can
+still sign in with it, so a problem at the provider cannot lock you out of the
+workspace. Every admin who signed up or accepted an invite has a password. A
+member whose account was created by single sign-on has none, also after you
+make that person an admin. Keep at least one admin who has a password.
+
+The rule applies only while **Status** is **On**. Set the status to **Off** or
+delete the settings, and it is lifted at once.
+
+<Warning>
+A person whose account was created by single sign-on has no password. If you
+switch single sign-on off or delete it, that person cannot sign in until you
+connect a provider again.
+</Warning>
+
+The rule stops new sign-ins. A person who is signed in stays signed in until
+the session ends, and API keys keep working.
+
+## Two-factor authentication
+
+FileFeed does not ask for its own authenticator code after single sign-on. Your
+identity provider decides about the second step, in one place for the whole
+company. For a member who set up an authenticator in FileFeed, the provider
+stands in for it from the first single sign-on. An admin or owner passes
+FileFeed's own check once, with the password and the authenticator code, before
+single sign-on works for the account. A person who set up an authenticator in
+FileFeed is still asked for the code when signing in with a password.
+
+## When a sign-in is refused
+
+| The login page says | What to do |
+|---|---|
+| Your email address is not in a domain this workspace accepts | Add the domain under **Allowed email domains**, or sign in with an account of your company. With Google, the Workspace domain of the account must be in the list. |
+| Your identity provider did not confirm your email address | The provider sent no email address, or did not send `email_verified` with the value `true`, neither in the ID token nor at its userinfo endpoint. Fix the address of the person at the provider, or switch the claim on there. See [The confirmed email address](#the-confirmed-email-address). |
+| An account for this email already exists. Sign in with its password once | The account is an admin or owner and has not used single sign-on before. Sign in with the password, and the authenticator code if the account has one. Single sign-on works from then on. |
+| This account cannot use single sign-on | The account is not a teammate of the workspace, for example a client user. It signs in with its email and password. |
+| You have an open invite to this workspace | The invite is for an admin. Open the link in the invite email and set a password. |
+| User account is inactive | The person was removed from the team. |
+| We could not match your sign-in to one account | The email address belongs to a teammate who already signs in as another person of your provider. Write to us. |
+| Single sign-on did not work | Click **Test** on the settings page. Check that the client secret is current and that the redirect address at the provider is exact. |
+| Single sign-on is not available for this workspace | The status is **Off**, or the settings were deleted. |
+
+## Limits
+
+- One identity provider per workspace.
+- No SCIM. People are created at their first sign-in, not ahead of it.
+- The sign-in starts on the login page of your workspace. A sign-in that starts
+  in the provider's own portal is not supported.
+- Client users, the people of your customers who get access to one connection,
+  do not sign in through your provider.
+- The pages on which a person connects an app such as Claude to FileFeed offer
+  password, Google and GitHub only. Under the rule **Single sign-on only for
+  members**, a member cannot connect an app there.

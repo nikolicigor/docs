@@ -53,6 +53,12 @@
             ]
           },
           {
+            "group": "Security",
+            "pages": [
+              "security/single-sign-on"
+            ]
+          },
+          {
             "group": "Versioning",
             "pages": [
               "changelog",
