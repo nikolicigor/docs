@@ -150,6 +150,12 @@ These shipped within `2026-05-25` and are backwards compatible:
   sourced and static-value mappings. Gated per workspace: until the feature is
   enabled for you, saving a pipeline that uses `sources` returns `400`. Contact
   [support@filefeed.io](mailto:support@filefeed.io) to enable it.
+- **A code for a change that your own SFTP server did not follow.** For a
+  connection that uses your own SFTP server, the routes under `/documents` change
+  FileFeed first and your server second. When only the second step fails, the
+  `502` now has `code: "MIRROR_FAILED"`, and so does the item in `failed` of
+  `POST /documents/bulk-delete`. Such an item is deleted, moved or renamed in
+  FileFeed. Before, only the text said it.
 
 #### Behaviour change on every version
 
