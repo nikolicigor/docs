@@ -277,6 +277,14 @@ These shipped within `2026-05-25` and are backwards compatible:
   `ORIGINAL_FILE_NOT_FOUND` or `ORIGINAL_FILE_REPLACED`, and the search lists
   the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. For
   a run from before this change, a newer file is seen only when its size differs.
+- **A rerun of an outbound run sends the same file.**
+  `POST /files/pipeline-runs/:id/reprocess` sent JSON with the default name,
+  whatever the upload had asked for. Now the client gets the file with the
+  `outputFilename` and the `outputFormat` of the upload. A run that failed before
+  this change did not keep them, so its rerun still sends JSON.
+- **The file that an outbound run sent can be downloaded.** New route
+  `GET /files/pipeline-runs/:id/delivered`. `/processed` gives the rows as JSON,
+  as before.
 
 #### Fixed in `2026-05-25`
 
