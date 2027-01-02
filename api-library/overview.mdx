@@ -350,15 +350,22 @@ For endpoint details and payload schemas, see the API Reference.
     discarded. To replace the file, ask for a new ticket with
     `overwrite: true`. A `409` without a `code` means that another request
     changed the name at that moment, or that this upload was finished or
-    discarded before and its file is not at the name: start the upload again. You may call `completeUpload` again for such a ticket: when
-    the upload is already complete it resolves like the first time and starts
-    no second pipeline run.
+    discarded before and its file is not at the name: start the upload again.
+
+    You may call `completeUpload` again, for a ticket made with or without
+    `overwrite`. When the upload is already complete and its file is still at
+    the name, the call resolves like the first time and starts no second
+    pipeline run. On a connection with your own SFTP server, each repeat also
+    copies the file to that server again. If the file there has changed by
+    then, a ticket made with `overwrite: true` replaces it, and for a ticket
+    made without it the call rejects with `502`.
 
     <Note>
     `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
     2.8.0**. With an older SDK the API answers the same, and TypeScript does
-    not know the fields. In 2.8.0 the type of `error.data` does not have
-    `keptAtSource` yet: the API sends it, and TypeScript does not know it.
+    not know the fields. Some fields are not in the types of 2.8.0 yet: `code`
+    and `keptAtSource` of `error.data`, and `code` of an item in `failed`. The
+    API sends them, and TypeScript does not know them.
     </Note>
   </Accordion>
 
