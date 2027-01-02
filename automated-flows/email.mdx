@@ -196,8 +196,9 @@ failed runs. There are two exceptions, and both still make the failed run:
 - **The sender is refused.** The connection has `emailAllowedSenders` and the
   message does not pass it. Otherwise a stranger who knows the inbound address
   could fill your mailbox.
-- **The message is a FileFeed notification about a run**, forwarded to the
-  inbound address.
+- **The subject is that of a FileFeed notification about a run**: the
+  notification was forwarded to the inbound address, or someone replied to it.
+  An attachment in an accepted format is processed and reported as always.
 
 With an empty `emailAllowedSenders` list no sender is refused, so a failed
 message from anyone is reported.
