@@ -208,7 +208,10 @@ These shipped within `2026-05-25` and are backwards compatible:
   `POST /documents/move` and `POST /documents/rename` copy a file and then
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
-  not there when there is no such file.
+  not there when there is no such file. For a connection that uses your own SFTP
+  server, the `502` of a move that failed on your server has the field too when
+  there is such a file. A file that is uploaded during the move stays at its old
+  path there as well, unless the move fails there.
 - **A file with a temporary upload name is not an arrival.** `GET /storage-events`,
   the `FILE_UPLOADED` webhook and forwarding leave out files whose name ends in
   `.partial` or `.filepart`, in upper or lower case. rclone and WinSCP use these
