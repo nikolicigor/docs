@@ -149,11 +149,12 @@ the file. None of your files is copied, and the rule does not change.
 | Azure Blob Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
 | Google Cloud Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
 
-`notice` is `null` when the test file is gone. When the destination refused
-the delete, for example because the credential may not delete, `notice` says
-where the file is. When the delete got no clear answer, for example because it
-timed out, `notice` says where the file may still be. The file is safe to
-delete. The dashboard shows the sentence of `notice` next to the result.
+For Azure Blob Storage and Google Cloud Storage, `notice` is `null` when the
+test file is gone. When the destination refused the delete, for example because
+the credential may not delete, `notice` says where the file is. When the delete
+got no clear answer, for example because it timed out, `notice` says where the
+file may still be. The file is safe to delete. The dashboard shows the sentence
+of `notice` next to the result.
 
 ```json
 {
