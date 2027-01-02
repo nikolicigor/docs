@@ -1,6 +1,6 @@
 ---
 title: "Forwarding"
-description: "Copy every file that arrives in a connection to your own Amazon S3 bucket, SFTP server, Azure Blob Storage container or Google Cloud Storage bucket"
+description: "Copy every file that arrives in a connection to your own Amazon S3 bucket, SFTP server, Azure Blob Storage container, Google Cloud Storage bucket, SharePoint library, OneDrive or Google shared drive"
 ---
 
 A forwarding rule copies every new file of one connection to a place you own.
@@ -8,8 +8,9 @@ You pick the connection and the destination. From then on each file that
 arrives is copied within a few minutes.
 
 The file keeps its path. A file that arrives as `inbox/report.csv` is written
-as `inbox/report.csv` under the prefix or the folder of the rule. A file of the
-same name at the destination is replaced.
+as `inbox/report.csv` under the prefix or the folder of the rule. Folders that
+are missing at the destination are created. A file of the same name at the
+destination is replaced.
 
 A rule copies the files that arrive after it is added. A copy that fails is
 tried again: 10 attempts in all, over about 4 hours.
@@ -34,7 +35,7 @@ tried again: 10 attempts in all, over about 4 hours.
   <Tab title="API">
 
 Create the rule. Send the block that belongs to `destinationType`: `s3`,
-`sftp`, `azureBlob` or `gcs`.
+`sftp`, `azureBlob`, `gcs`, `sharepoint`, `onedrive` or `googleDrive`.
 
 ```bash
 curl -s -X POST https://api.sftpsync.io/storage-forwarding/rules \
@@ -136,6 +137,97 @@ the service account and paste the whole file.
 A rule answers with `clientEmail` and `projectId`, read from the key, so you
 can see which service account it uses.
 
+### SharePoint
+
+Files go into a document library of a SharePoint site. FileFeed signs in as
+an app that you register in your own Microsoft Entra tenant.
+
+| Field | |
+|---|---|
+| `tenantId` | Directory (tenant) ID of the app registration |
+| `clientId` | Application (client) ID of the app registration |
+| `clientSecret` | The value of a client secret of the app registration |
+| `siteUrl` | Address of the site, for example `https://contoso.sharepoint.com/sites/Finance` |
+| `library` | Optional. Name of the document library. The default is the default document library of the site |
+| `folder` | Optional. Files are written under this folder in the library |
+
+**Permission to grant:** the Microsoft Graph application permission
+`Sites.Selected`, and the role `write` for the app on this one site.
+
+1. In the [Microsoft Entra admin center](https://entra.microsoft.com) open **Entra ID**, then **App registrations**, and choose **New registration**. Give the app a name and choose **Register**.
+2. On the overview page of the app copy the **Application (client) ID** and the **Directory (tenant) ID**.
+3. Open **Certificates & secrets**, then **Client secrets**, and choose **New client secret**. Choose **Add** and copy the **Value** of the secret.
+4. Open **API permissions** and choose **Add a permission**, **Microsoft Graph**, **Application permissions**. Pick `Sites.Selected` and choose **Add permissions**. Then choose **Grant admin consent**.
+5. Give the app the role `write` on the site. An administrator sends this request to Microsoft Graph, or runs the PowerShell command `New-MgSitePermission`:
+
+```http
+POST https://graph.microsoft.com/v1.0/sites/{site id}/permissions
+Content-Type: application/json
+
+{
+  "roles": ["write"],
+  "grantedToIdentities": [
+    { "application": { "id": "<Application (client) ID>", "displayName": "FileFeed forwarding" } }
+  ]
+}
+```
+
+The site id is the `id` in the answer of
+`GET https://graph.microsoft.com/v1.0/sites/contoso.sharepoint.com:/sites/Finance`.
+
+If your administrator grants `Sites.ReadWrite.All` in place of
+`Sites.Selected`, step 5 is not needed. The app can then write to every site
+of the tenant.
+
+Open the site in the browser and copy its address into `siteUrl`. FileFeed
+keeps the host and the site and looks the library up when the rule is saved.
+
+A client secret has an end date. Before that date, create a new one and save
+it in the rule.
+
+### OneDrive
+
+Files go into the OneDrive of one person of your organization. The app
+registration is the same as for SharePoint, steps 1 to 4, with another
+permission.
+
+| Field | |
+|---|---|
+| `tenantId` | Directory (tenant) ID of the app registration |
+| `clientId` | Application (client) ID of the app registration |
+| `clientSecret` | The value of a client secret of the app registration |
+| `userPrincipalName` | Sign-in name of the person whose OneDrive receives the files, for example `ana@contoso.com` |
+| `folder` | Optional. Files are written under this folder in the OneDrive |
+
+**Permission to grant:** the Microsoft Graph application permission
+`Files.ReadWrite.All`, with admin consent. Add `Sites.ReadWrite.All` when
+files larger than 250 MB arrive.
+
+### Google Drive
+
+Files go into a folder of a Google shared drive. FileFeed signs in as a
+service account that you add to the shared drive.
+
+| Field | |
+|---|---|
+| `folderId` | ID of the folder: the last part of its address, `https://drive.google.com/drive/folders/<folder ID>` |
+| `serviceAccountKey` | The JSON key file of a service account, as text |
+
+**Permission to grant:** the role **Content manager** for the service account
+on the shared drive.
+
+1. In the [Google Cloud console](https://console.cloud.google.com) open **APIs & Services**, then **Library**. Find **Google Drive API** and choose **Enable**.
+2. Open **IAM & Admin**, then **Service Accounts**, and choose **Create service account**.
+3. Open the service account. Under **Keys** choose **Add key**, **Create new key**, **JSON** and **Create**. The key file is downloaded.
+4. In Google Drive open the shared drive and choose **Manage members**. Add the address of the service account, which ends with `.iam.gserviceaccount.com`, with the role **Content manager**.
+5. Open the folder and copy its address from the browser. In the dashboard paste the address. With the API send the folder ID.
+
+The folder must be in a shared drive. A service account has no storage of
+its own, so Google keeps its files only in a shared drive.
+
+A rule answers with `folderName`, `clientEmail` and `projectId`, so you can
+see which folder and which service account it uses.
+
 ## Test a destination
 
 A test writes a small file named `.filefeed-forwarding-test` to the
@@ -148,6 +240,9 @@ the file. None of your files is copied, and the rule does not change.
 | SFTP server | Writes the file to the remote folder, then deletes it. If the user may not delete, the test passes and the file stays in the folder |
 | Azure Blob Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
 | Google Cloud Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
+| SharePoint | Writes the file to the folder of the rule, then deletes it. The file goes to the recycle bin of the site. If the app may not delete, the test fails |
+| OneDrive | Writes the file to the folder of the rule, then deletes it. The file goes to the recycle bin of the OneDrive. If the app may not delete, the test fails |
+| Google Drive | Writes the file to the folder, then moves it to the trash of the shared drive. If the service account may not do that, the test fails |
 
 For Azure Blob Storage and Google Cloud Storage, `notice` is `null` when the
 test file is gone. When the destination refused the delete, for example because
@@ -181,9 +276,13 @@ needs the secret again, in the same request.
 | SFTP server | `host`, `port` or `username` | `password` or `privateKey` |
 | Azure Blob Storage | `accountName` or `container` | `sasToken` or `accountKey` |
 | Google Cloud Storage | `bucket` | `serviceAccountKey` |
+| SharePoint | any field of `sharepoint` | `clientSecret` |
+| OneDrive | any field of `onedrive` | `clientSecret` |
+| Google Drive | `folderId` | `serviceAccountKey` |
 
 A prefix, the region of an S3 bucket and the remote folder of an SFTP server
-change without the secret.
+change without the secret. For SharePoint, OneDrive and Google Drive FileFeed
+looks the destination up again when it gets the secret.
 
 Without the secret the answer is 400 and nothing changes:
 
@@ -217,7 +316,9 @@ curl -s "https://api.sftpsync.io/storage-forwarding/rules/<rule id>/deliveries?s
 
 A failed delivery holds a code and a sentence that say why, for example
 `destination_access_denied`: "The credentials are not allowed to write to the
-destination". Correct the destination, then send the file again:
+destination". When Microsoft or Google asks FileFeed to slow down, the code is
+`destination_throttled` and the next try waits as long as they ask, up to one
+hour. Correct the destination, then send the file again:
 
 ```bash
 curl -s -X POST https://api.sftpsync.io/storage-forwarding/rules/<rule id>/deliveries/<delivery id>/retry \
