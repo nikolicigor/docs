@@ -306,6 +306,11 @@ For endpoint details and payload schemas, see the API Reference.
     copy is at the destination, and the newest file is at the source. The field
     is not there when there is no such file.
 
+    When the connection uses your own SFTP server, the same move is made there
+    after it. If that fails, the call rejects with `502`: the files have moved in
+    FileFeed, and not all of them on your server. The error has the same list in
+    `error.data.keptAtSource`.
+
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
     as returned:
