@@ -170,7 +170,8 @@ When a message arrives, FileFeed:
    the order of the message. An attachment in another format, such as a logo
    from a signature, is left out and does not fail the message. When two
    attachments of one message have the same name, the second is stored as
-   `name (1).csv`, so each run keeps its own file.
+   `name (1).csv`, so each run keeps its own file. One message gives at most
+   50 runs of this kind; see [Limits of one message](#limits-of-one-message).
 4. **Emits a signed webhook** when each run completes, exactly like the SFTP
    and outbound flows. See [Webhook Listener](/automated-flows/sftp#webhook-listener) and
    [Retrieve processed data](/automated-flows/sftp#retrieve-processed-data).
@@ -188,6 +189,8 @@ with the reason in the run's error message:
 | `Attachment format .ext is not allowed` | No attachment of the message has an extension in `emailAllowedFormats`. The run names the first attachment |
 | `Subject does not match filter "..."` | The subject didn't contain `emailSubjectFilter` |
 | `Email contained no attachment` | The message had no attachment to process |
+| `Only the first 50 attachments of an email are processed: ...` | The message had more. The first 50 have their own runs |
+| `The name of an attachment can have 255 characters: ...` | The attachments with a longer name were left out. The others have their own runs |
 
 A message sent to an address that matches **no** connection is dropped. A
 message to a connection with no active inbound pipeline makes no run (there's
@@ -195,6 +198,21 @@ nothing to attribute it to). Where the email inbox is on for your workspace
 (`features.emailInbox` in `GET /account`), its attachments in an accepted
 format are kept as plain files under `inbox/<date>/` in the connection's
 storage. Otherwise the message is dropped.
+
+## Limits of one message
+
+- **50 attachments.** Only attachments in an accepted format count. The first 50
+  are processed.
+- **255 characters** for the file name of an attachment.
+
+When a limit leaves attachments out, the message gets one extra failed run. Its
+file name is `(N attachments not processed)`, or `(1 attachment not processed)`
+for one file, and its error message says why. Send those files again in another
+message, or with a shorter name.
+
+A connection with no active inbound pipeline makes no runs. Where the email inbox
+is on for your workspace, it keeps the first 50 attachments and shortens a long
+name.
 
 ## Browse received files
 

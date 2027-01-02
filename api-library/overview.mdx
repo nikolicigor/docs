@@ -313,6 +313,12 @@ For endpoint details and payload schemas, see the API Reference.
     copy is at the destination, and the newest file is at the source. The field
     is not there when there is no such file.
 
+    When the connection uses your own SFTP server, the same move is made there
+    after it. If that fails, the call rejects with `502`: the files have moved in
+    FileFeed, and your server can differ from it. `message` says what failed. When
+    a file stayed at the source, the error has the same list in
+    `error.data.keptAtSource`.
+
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
     as returned:
@@ -343,15 +349,16 @@ For endpoint details and payload schemas, see the API Reference.
     `code: "DESTINATION_EXISTS"`; that file is kept and the uploaded parts are
     discarded. To replace the file, ask for a new ticket with
     `overwrite: true`. A `409` without a `code` means that another request
-    changed the name at that moment: the parts are discarded too, start the
-    upload again. You may call `completeUpload` again for such a ticket: when
+    changed the name at that moment, or that this upload was finished or
+    discarded before and its file is not at the name: start the upload again. You may call `completeUpload` again for such a ticket: when
     the upload is already complete it resolves like the first time and starts
     no second pipeline run.
 
     <Note>
     `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
     2.8.0**. With an older SDK the API answers the same, and TypeScript does
-    not know the fields.
+    not know the fields. In 2.8.0 the type of `error.data` does not have
+    `keptAtSource` yet: the API sends it, and TypeScript does not know it.
     </Note>
   </Accordion>
 
