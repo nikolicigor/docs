@@ -286,6 +286,13 @@ For endpoint details and payload schemas, see the API Reference.
     console.log(page.folders, page.files);
     ```
 
+    A connection can use your own SFTP server. A change is then made in FileFeed
+    first and on your server second. When only the second step fails, the call
+    rejects with `502` and `error.data.code` is `"MIRROR_FAILED"`: the change is
+    made in FileFeed, so do not send a move or a rename again. `bulkDelete` does
+    not reject. It puts the same `code` on the item in `failed`, and the same
+    item sent again tries your server again.
+
     `createUploadTicket`, `move` and `rename` do not replace what is already at
     the destination. The API answers `409` with `code: "DESTINATION_EXISTS"`,
     `kind` (`"file"` or `"folder"`) and `path`. Pass `overwrite: true` to
@@ -305,13 +312,6 @@ For endpoint details and payload schemas, see the API Reference.
     runs stays there. The result then has `keptAtSource`, a list of paths: a
     copy is at the destination, and the newest file is at the source. The field
     is not there when there is no such file.
-
-    A connection can use your own SFTP server. A change is then made in FileFeed
-    first and on your server second. When only the second step fails, the call
-    rejects with `502` and `error.data.code` is `"MIRROR_FAILED"`: the change is
-    made in FileFeed, so do not send a move or a rename again. `bulkDelete` does
-    not reject. It puts the same `code` on the item in `failed`, and the same
-    item sent again tries your server again.
 
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
