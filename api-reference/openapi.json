@@ -242,6 +242,25 @@
       "get": { "tags": ["Webhooks"], "summary": "List webhooks", "responses": { "200": { "description": "Webhooks", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Webhook" } } } } } } },
       "post": { "tags": ["Webhooks"], "summary": "Create webhook", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookParams" } } } }, "responses": { "201": { "description": "Webhook created. The response includes the signing `secret`. The other webhook reads leave it out; `GET /webhooks/{id}/secret` returns it again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookResponse" } } } } } }
     },
+    "/webhooks/subscriptions": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Subscribe a URL to events",
+        "operationId": "createWebhookSubscription",
+        "description": "Makes a webhook that is called when a file arrives (`FILE_UPLOADED`), when a pipeline run ends (`PIPELINE_RUN_FINISHED`), or for both, and returns its signing secret. Made for workflow tools: one call makes everything, and `DELETE /webhooks/{id}` removes it. A refused call leaves nothing behind. The body of each call is in the guides Webhook subscriptions and File arrival webhook; `data` of a finished run is the schema PipelineRunFinishedEventData.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookSubscriptionParams" } } }
+        },
+        "responses": {
+          "201": { "description": "Created subscription", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookSubscription" } } } },
+          "400": { "description": "No event, an unknown event, a `targetUrl` that is not public, `connectionId` together with `PIPELINE_RUN_FINISHED`, or the webhook limit of the plan is reached.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "The connection does not exist in the workspace. With `code: \"FEATURE_OFF\"`: `FILE_UPLOADED` was asked for and storage events are off for the workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "409": { "description": "A webhook with this name exists in the workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
     "/webhooks/{id}": {
       "get": { "tags": ["Webhooks"], "summary": "Get webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
       "patch": { "tags": ["Webhooks"], "summary": "Update webhook", "description": "Pass only the fields to change. `headers` replaces the whole stored set. The stored headers are not sent to a new URL: when the webhook has extra headers, a new `url` needs `headers` in the same request. Send `{}` to remove them.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookParams" } } } }, "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new `url` came without the headers. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
@@ -1311,6 +1330,57 @@
       },
       "UpdateWebhookParams": {
         "allOf": [ { "$ref": "#/components/schemas/CreateWebhookParams" } ]
+      },
+      "WebhookSubscriptionEvent": {
+        "type": "string",
+        "enum": ["FILE_UPLOADED", "PIPELINE_RUN_FINISHED"],
+        "description": "`FILE_UPLOADED`: a file arrived in the storage of a connection, outside the folder of a pipeline. `PIPELINE_RUN_FINISHED`: a pipeline run ended as `completed`, `delivered` or `failed`. The same word is in `event` of the call."
+      },
+      "CreateWebhookSubscriptionParams": {
+        "type": "object",
+        "properties": {
+          "targetUrl": { "type": "string", "format": "uri", "maxLength": 2048, "description": "The URL to call. A public http or https address.", "example": "https://example.com/hooks/filefeed" },
+          "events": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/components/schemas/WebhookSubscriptionEvent" } },
+          "connectionId": { "type": "string", "nullable": true, "minLength": 1, "maxLength": 64, "description": "Only files of this connection. Null or left out: every connection, those made later included. Refused together with `PIPELINE_RUN_FINISHED`." },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Name of the webhook, unique in the workspace. Left out: FileFeed makes one." },
+          "description": { "type": "string", "maxLength": 1000 }
+        },
+        "required": ["targetUrl", "events"]
+      },
+      "WebhookSubscription": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "Id of the webhook. `DELETE /webhooks/{id}` ends the subscription." },
+          "secret": { "type": "string", "description": "HMAC signing secret. `GET /webhooks/{id}/secret` returns it again." },
+          "targetUrl": { "type": "string", "format": "uri" },
+          "events": { "type": "array", "items": { "$ref": "#/components/schemas/WebhookSubscriptionEvent" } },
+          "connectionId": { "type": "string", "nullable": true, "description": "Null: every connection of the workspace." },
+          "name": { "type": "string" }
+        },
+        "required": ["id", "secret", "targetUrl", "events", "connectionId", "name"]
+      },
+      "PipelineRunFinishedEventData": {
+        "type": "object",
+        "description": "`data` of a `PIPELINE_RUN_FINISHED` call.",
+        "properties": {
+          "id": { "type": "string", "description": "Pipeline run id." },
+          "status": { "type": "string", "enum": ["completed", "delivered", "failed"] },
+          "filename": { "type": "string" },
+          "size": { "type": "integer", "description": "Bytes." },
+          "mimetype": { "type": "string", "nullable": true },
+          "recordCount": { "type": "integer", "nullable": true, "description": "Rows of the processed file. Null when it is not known, for example for a failed run." },
+          "errorMessage": { "type": "string", "nullable": true },
+          "pipelineId": { "type": "string", "nullable": true },
+          "pipelineName": { "type": "string", "nullable": true },
+          "pipelineDirection": { "type": "string", "nullable": true, "description": "`inbound` or `outbound`." },
+          "connectionId": { "type": "string" },
+          "connectionName": { "type": "string", "nullable": true },
+          "schemaId": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "processedAt": { "type": "string", "format": "date-time", "nullable": true }
+        },
+        "required": ["id", "status", "filename", "size", "mimetype", "recordCount", "errorMessage", "pipelineId", "pipelineName", "pipelineDirection", "connectionId", "connectionName", "schemaId", "createdAt", "updatedAt", "processedAt"]
       },
       "WebhookDelivery": {
         "type": "object",

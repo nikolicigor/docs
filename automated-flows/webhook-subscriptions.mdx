@@ -1,0 +1,97 @@
+---
+title: "Webhook subscriptions"
+description: "One API call that tells your URL when a file arrives or a pipeline run ends, and one call that stops it"
+---
+
+`POST /webhooks/subscriptions` makes a webhook and says what it is called for, in
+one request. Use it from a workflow tool, or from code that adds and removes its
+own webhooks.
+
+| Event | When | Attempts |
+|---|---|---|
+| `FILE_UPLOADED` | A file arrived in the storage of a connection, outside the folder of a pipeline | See [File arrival webhook](/automated-flows/file-arrival-webhook) |
+| `PIPELINE_RUN_FINISHED` | A pipeline run ended as `completed`, `delivered` or `failed` | One |
+
+## Subscribe
+
+```bash
+curl -s -X POST https://api.sftpsync.io/webhooks/subscriptions \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{"targetUrl":"https://example.com/hooks/filefeed","events":["PIPELINE_RUN_FINISHED"],"name":"Finished runs"}'
+```
+
+```json
+{
+  "id": "5d0c2c0e-3b52-4f57-9a43-6f0f5c1f7a21",
+  "secret": "<signing secret>",
+  "targetUrl": "https://example.com/hooks/filefeed",
+  "events": ["PIPELINE_RUN_FINISHED"],
+  "connectionId": null,
+  "name": "Finished runs"
+}
+```
+
+- Only `targetUrl` and `events` are required. The URL must be public, `http` or `https`.
+- `name` is unique in the workspace. A taken name answers `409`. Without a name, FileFeed makes one.
+- `connectionId` limits `FILE_UPLOADED` to one connection. Together with `PIPELINE_RUN_FINISHED` it answers `400`: read `data.connectionId` in each call, or make one subscription per event.
+- A request that is refused leaves nothing behind.
+
+Store the `secret`. It signs each call, and
+[Check the signature](/automated-flows/file-arrival-webhook#check-the-signature)
+shows the code. `GET /webhooks/{id}/secret` returns it again.
+
+The subscription is a webhook: the dashboard lists it under **Webhooks**, and it
+counts in the webhook limit of your plan.
+
+## The call for a finished run
+
+```json
+{
+  "event": "PIPELINE_RUN_FINISHED",
+  "timestamp": "2027-01-04T10:15:10.030Z",
+  "workspaceId": "6f1c0c5e-6f0e-4f43-9a55-0d0f6f6b1c11",
+  "data": {
+    "id": "5e1c7a52-0c1d-4c0e-8b0e-3d2f8f6a9b10",
+    "status": "completed",
+    "filename": "employees.csv",
+    "size": 20480,
+    "mimetype": "text/csv",
+    "recordCount": 42,
+    "errorMessage": null,
+    "pipelineId": "8a3f5b0c-9d1e-4a77-8c53-1b6e0f2d4c88",
+    "pipelineName": "Employees",
+    "pipelineDirection": "inbound",
+    "connectionId": "c2a4d2d0-7f1b-4d1c-8f0e-2f6a1b0c9d33",
+    "connectionName": "Acme Payroll",
+    "schemaId": "77b1e0a4-2f6d-4f0b-9f0a-5c3d7e1a6b42",
+    "createdAt": "2027-01-04T10:15:07.201Z",
+    "updatedAt": "2027-01-04T10:15:09.922Z",
+    "processedAt": "2027-01-04T10:15:09.921Z"
+  },
+  "text": "Pipeline run of employees.csv finished with the status completed"
+}
+```
+
+- An inbound run that succeeds ends as `completed`, an outbound run as `delivered`.
+- The body holds no rows. Fetch them with `GET /files/pipeline-runs/{id}`.
+- There is no call for `pending`, `processing` or `acknowledged`, so a receiver that acknowledges a run does not start itself again.
+- A file that is processed again is a new run with a new `id`.
+- Your endpoint has 10 seconds to answer with a 2xx status. Redirects are not followed.
+
+<Warning>
+A failed call for a run is not sent again. It is stored as a failed delivery, see
+`GET /webhooks/deliveries?eventType=PIPELINE_RUN_FINISHED&success=false`. To find
+runs you missed, read `GET /pipeline-runs`.
+</Warning>
+
+`POST /webhooks/{id}/test` sends the event `TEST` to a subscription too. Check
+`event` before you start your own job.
+
+## Unsubscribe
+
+```bash
+curl -s -X DELETE https://api.sftpsync.io/webhooks/<id> \
+  -H "X-API-Key: $API_KEY"
+```
+
+This removes the webhook and its subscription.
