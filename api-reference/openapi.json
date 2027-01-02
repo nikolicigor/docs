@@ -1810,7 +1810,7 @@
           "usage": { "$ref": "#/components/schemas/AccountUsage" },
           "limitsEnforced": {
             "type": "boolean",
-            "description": "When true, a new connection above `plan.limits.connections` and an upload through `/documents` above `plan.limits.storageBytes` are refused with `code: \"PLAN_LIMIT_REACHED\"`. The limits for pipelines, schemas and webhooks do not depend on this field: a create above them answers 400."
+            "description": "When true, a `POST /connections` above `plan.limits.connections` and an upload through `/documents` above `plan.limits.storageBytes` are refused with `code: \"PLAN_LIMIT_REACHED\"`. The limits for pipelines, schemas and webhooks do not depend on this field: a create above them answers 400."
           },
           "features": { "$ref": "#/components/schemas/AccountFeatures" }
         },
@@ -1818,7 +1818,7 @@
       },
       "AccountPlanLimits": {
         "type": "object",
-        "description": "Limits of the plan. Null: no limit is set for the workspace. With null in `connections` or `storageBytes` nothing is refused. With null in `pipelines`, `schemas` or `webhooks` a create is refused.",
+        "description": "Limits of the plan. Null: no limit is set for the workspace. With null in `connections` or `storageBytes`, `POST /connections` and uploads are not refused. With null in `pipelines`, `schemas` or `webhooks` a create is refused.",
         "properties": {
           "connections": { "type": "integer", "nullable": true },
           "storageBytes": { "type": "integer", "format": "int64", "nullable": true, "example": 1073741824 },
