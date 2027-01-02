@@ -49,6 +49,17 @@ The "Connection" rename.
   now aliases for `Connection`, `CreateConnectionParams`,
   `UpdateConnectionParams`. Source-compatible — existing code keeps
   compiling.
+- **The file search names the files it could not search.** `POST /files/search`
+  has a new list in its answer, `metadata.filesNotSearched`, with the run, the
+  file name and a `reason`. Before, such a file looked like a file with no
+  match. A small CSV file is searched now: the search used to find nothing in
+  it. This holds on every `FileFeed-Version`.
+- **The file search finds a value below a field of a JSON row.** In
+  `matchingFields` and `rowData` such a value has its path as its name:
+  `address.city`, and `lines.sku` for a field of the objects in a list, with the
+  list of the values that match. `fieldName` takes a path too, and `exactMatch`
+  finds one value of a list such as `["red", "blue"]`. Before, such a value was
+  not found. This holds on every `FileFeed-Version`.
 
 ### Deprecated
 - HTTP: all `/clients/*` routes when called with `FileFeed-Version:
