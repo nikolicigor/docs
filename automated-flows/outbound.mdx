@@ -73,6 +73,23 @@ const init = await filefeed.outbound.initUpload({
 Pass the connection's **human-readable name** as `connectionName` — the same name you created the connection with (e.g. `'Acme Corp'`). The legacy `clientName` field resolves by that same connection name and is deprecated; prefer `connectionName`. Output resolution: `outputFormat` → extension of `outputFilename` → input filename (defaults to JSON).
 </Tip>
 
+An XML file has one `<row>` element for each record, inside one `<data>` element.
+A file with one record has the same form. A field that a record does not have is
+absent from its `<row>`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<data>
+  <row>
+    <employeeId>E001</employeeId>
+    <email>alice@acme.com</email>
+  </row>
+  <row>
+    <employeeId>E002</employeeId>
+  </row>
+</data>
+```
+
 ### Step 2: Upload parts
 
 Upload each part as a JSON array of objects. Parts are numbered 1 through `totalParts`.
