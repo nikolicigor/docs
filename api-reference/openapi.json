@@ -1726,7 +1726,7 @@
         "properties": {
           "pipelineRunId": { "type": "string" },
           "filename": { "type": "string" },
-          "reason": { "type": "string", "enum": ["FILE_NOT_FOUND", "FILE_TOO_LARGE", "FILE_UNREADABLE"], "description": "FILE_NOT_FOUND: the file is no longer in storage. FILE_TOO_LARGE: it is above the size that the search reads. FILE_UNREADABLE: it could not be read to its end." }
+          "reason": { "type": "string", "enum": ["FILE_NOT_FOUND", "FILE_TOO_LARGE", "FILE_UNREADABLE"], "description": "FILE_NOT_FOUND: the file is no longer in storage, also when a newer file with the same name replaced it. FILE_TOO_LARGE: it is above the size that the search reads. FILE_UNREADABLE: it could not be read to its end." }
         },
         "required": ["pipelineRunId", "filename", "reason"]
       },
