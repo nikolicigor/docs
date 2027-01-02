@@ -3,7 +3,7 @@
   "info": {
     "title": "FileFeed API",
     "version": "2026-05-25",
-    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
+    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (latest `2026-05-25`; with no header, the default version of the workspace); this document describes the `2026-05-25` shape."
   },
   "servers": [
     { "url": "https://api.sftpsync.io" }
@@ -80,6 +80,7 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get pipeline run data (paginated)",
+        "description": "The processed rows of this run. Send `offset` or `limit` to get a page, as in the example. Without both, the answer is the plain list of all rows. Each run keeps its own rows, also when several files of the pipeline had the same name. Runs from before this rule give the rows of the newest file with their name. A delete of the `_processed.json` file in Documents or with the API deletes the rows of every run with that file name.",
         "operationId": "getPipelineRunData",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
@@ -87,7 +88,9 @@
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000 } }
         ],
         "responses": {
-          "200": { "description": "Processed data page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRunDataResponse" }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } }
+          "200": { "description": "A page of the rows, or the plain list of all rows when neither `offset` nor `limit` was sent", "content": { "application/json": { "schema": { "oneOf": [ { "$ref": "#/components/schemas/PipelineRunDataResponse" }, { "type": "array", "items": { "type": "object", "additionalProperties": true } } ] }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } },
+          "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, the run has no rows (it is still in progress, it failed before it made any, or its `_processed.json` file was deleted in Documents or with the API), and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file by pipeline run ID: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } },
+          "404": { "description": "There is no such run in this workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
     },
@@ -96,13 +99,16 @@
         "tags": ["Pipeline Runs"],
         "summary": "Acknowledge a pipeline run",
         "operationId": "ackPipelineRun",
+        "description": "Takes only `acknowledged`, for a run that is `completed`, `delivered` or `acknowledged`. To send it again for an acknowledged run is no error.",
         "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PatchRunStatusRequest" }, "example": { "status": "acknowledged" } } }
         },
         "responses": {
-          "200": { "description": "Updated pipeline run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRun" } } } }
+          "200": { "description": "Updated pipeline run", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRun" } } } },
+          "400": { "description": "A status other than `acknowledged`. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "404": { "description": "No such run, or it is still running or failed", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
     },
@@ -110,10 +116,12 @@
       "post": {
         "tags": ["Pipeline Runs"],
         "summary": "Reprocess a pipeline run",
+        "description": "Runs the pipeline again on the file that this run read, as a new run. When that file was deleted, moved or replaced, the answer is a 404 and nothing starts. For a run from before this rule, a newer file is seen only when its size differs.",
         "operationId": "reprocessPipelineRun",
         "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
         "responses": {
-          "201": { "description": "Reprocess scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MessageResponse" }, "example": { "message": "Reprocess scheduled" } } } }
+          "201": { "description": "Reprocess scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MessageResponse" }, "example": { "message": "File reprocessing started for pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11" } } } },
+          "404": { "description": "There is no such run in this workspace, or its file is no longer in storage. For the file, `code` says why: `ORIGINAL_FILE_NOT_FOUND`, it was deleted or moved, or `ORIGINAL_FILE_REPLACED`, another file has its name now.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The original file of pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 is no longer in storage: another file has the name \"employees.csv\" now.", "error": "Not Found", "code": "ORIGINAL_FILE_REPLACED" } } } }
         }
       }
     },
@@ -121,12 +129,14 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get presigned URL for original file",
+        "description": "A link to the file that this run read. Open it soon: when a newer file with the same name arrives before the link expires, the link gives the newer one. For a run from before this rule, a newer file is seen only when its size differs.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
           { "name": "expiresIn", "in": "query", "schema": { "type": "integer" } }
         ],
         "responses": {
-          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } }
+          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } },
+          "404": { "description": "There is no such run in this workspace, or its file is no longer in storage. For the file, `code` says why: `ORIGINAL_FILE_NOT_FOUND`, it was deleted or moved, or `ORIGINAL_FILE_REPLACED`, another file has its name now.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The original file of pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 is no longer in storage: another file has the name \"employees.csv\" now.", "error": "Not Found", "code": "ORIGINAL_FILE_REPLACED" } } } }
         }
       }
     },
@@ -242,10 +252,29 @@
       "get": { "tags": ["Webhooks"], "summary": "List webhooks", "responses": { "200": { "description": "Webhooks", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/Webhook" } } } } } } },
       "post": { "tags": ["Webhooks"], "summary": "Create webhook", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookParams" } } } }, "responses": { "201": { "description": "Webhook created. The response includes the signing `secret`. The other webhook reads leave it out; `GET /webhooks/{id}/secret` returns it again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookResponse" } } } } } }
     },
+    "/webhooks/subscriptions": {
+      "post": {
+        "tags": ["Webhooks"],
+        "summary": "Subscribe a URL to events",
+        "operationId": "createWebhookSubscription",
+        "description": "Makes a webhook that is called when a file arrives (`FILE_UPLOADED`), when a pipeline run ends (`PIPELINE_RUN_FINISHED`), or for both, and returns its signing secret. Made for workflow tools: one call makes everything, and `DELETE /webhooks/{id}` removes it. A refused call leaves nothing behind. The body of each call is in the guides Webhook subscriptions and File arrival webhook; `data` of a finished run is the schema PipelineRunFinishedEventData.",
+        "requestBody": {
+          "required": true,
+          "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateWebhookSubscriptionParams" } } }
+        },
+        "responses": {
+          "201": { "description": "Created subscription", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/WebhookSubscription" } } } },
+          "400": { "description": "No event, an unknown event, a `targetUrl` that is not public, `connectionId` together with `PIPELINE_RUN_FINISHED`, or the webhook limit of the plan is reached.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "403": { "$ref": "#/components/responses/Forbidden" },
+          "404": { "description": "The connection does not exist in the workspace. With `code: \"FEATURE_OFF\"`: `FILE_UPLOADED` was asked for and storage events are off for the workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "409": { "description": "A webhook with this name exists in the workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
+        }
+      }
+    },
     "/webhooks/{id}": {
       "get": { "tags": ["Webhooks"], "summary": "Get webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } },
       "patch": { "tags": ["Webhooks"], "summary": "Update webhook", "description": "Pass only the fields to change. `headers` replaces the whole stored set. The stored headers are not sent to a new URL: when the webhook has extra headers, a new `url` needs `headers` in the same request. Send `{}` to remove them.", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UpdateWebhookParams" } } } }, "responses": { "200": { "description": "Webhook", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Webhook" } } } }, "400": { "description": "Invalid input. With `code: \"SECRET_REQUIRED\"` and `fields`: a new `url` came without the headers. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } },
-      "delete": { "tags": ["Webhooks"], "summary": "Delete webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Deleted" } } }
+      "delete": { "tags": ["Webhooks"], "summary": "Delete webhook", "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ], "responses": { "200": { "description": "Deleted" }, "404": { "$ref": "#/components/responses/NotFound" }, "409": { "description": "A pipeline uses the webhook. Nothing was deleted: take it out of the pipeline first.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } } } }
     },
     "/webhooks/{id}/secret": {
       "get": {
@@ -441,34 +470,34 @@
       "post": { "tags": ["Documents"], "summary": "Create a presigned upload ticket", "description": "Server picks single (one PUT) or multipart (one PUT per part) based on size. A file that is already at the destination is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. A ticket made without `overwrite` also cannot replace a file that takes the name after the ticket. For `mode: \"single\"`, send the PUT with the returned `headers` exactly as they are: they hold `If-None-Match: *`, the URL is signed for it, and storage answers `412 Precondition Failed` to the PUT when the name is taken by then. A PUT that is sent again after a lost answer gets 412 too when the first one arrived, so read the file's metadata before you report a failure. For `mode: \"multipart\"`, `POST /documents/upload-complete` answers 409 in that case.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateUploadTicketParams" } } } }, "responses": { "201": { "description": "Upload ticket", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadTicket" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
     },
     "/documents/upload-complete": {
-      "post": { "tags": ["Documents"], "summary": "Complete a multipart upload", "description": "If the ticket was made without `overwrite` and a file took the name while the parts were uploaded, the call answers 409 with `code: \"DESTINATION_EXISTS\"`. That file is kept and the uploaded parts are discarded: start again with a ticket made with `overwrite: true` to replace it. A 409 without a `code` means that another request changed the name at that moment: the parts are discarded too, start the upload again. For a ticket made without `overwrite` the call may be repeated: when the upload is already complete it answers like the first time and starts no second pipeline run.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompleteUploadParams" } } } }, "responses": { "201": { "description": "Completed object", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadCompleteResult" } } } }, "409": { "description": "A file took the name after the ticket (`code: \"DESTINATION_EXISTS\"`), or another request changed the name while the upload was completed (no `code`). The upload was not completed and its parts were discarded.", "content": { "application/json": { "schema": { "oneOf": [{ "$ref": "#/components/schemas/DestinationExistsError" }, { "$ref": "#/components/schemas/ErrorResponse" }] }, "example": { "statusCode": 409, "message": "A file appeared at \"archive/report.csv\" after this upload started, so the upload was not completed and its parts were discarded. Start the upload again with overwrite=true to replace that file.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } } } }
+      "post": { "tags": ["Documents"], "summary": "Complete a multipart upload", "description": "If the ticket was made without `overwrite` and a file took the name while the parts were uploaded, the call answers 409 with `code: \"DESTINATION_EXISTS\"`. That file is kept and the uploaded parts are discarded: start again with a ticket made with `overwrite: true` to replace it. A 409 without a `code` means that another request changed the name at that moment, or that this upload was finished or discarded before and its file is not at the name: start the upload again. The call may be repeated: when the upload is already complete and its file is still there, it answers like the first time and starts no second pipeline run. On a connection with your own SFTP server the repeated call also copies the file there again. If another file is there by then, or only a part of this one from a copy that broke off, a ticket made with `overwrite: true` replaces it. With a ticket made without it the call answers 502: upload the file again with `overwrite: true`.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CompleteUploadParams" } } } }, "responses": { "201": { "description": "Completed object", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/UploadCompleteResult" } } } }, "403": { "description": "The upload was complete before this call, and the file is in a protected pipeline folder that only an admin or owner can write to.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }, "409": { "description": "A file took the name after the ticket (`code: \"DESTINATION_EXISTS\"`), or another request changed the name while the upload was completed, or this upload was finished or discarded before (no `code`). The file of this upload is not at the name.", "content": { "application/json": { "schema": { "anyOf": [{ "$ref": "#/components/schemas/DestinationExistsError" }, { "$ref": "#/components/schemas/ErrorResponse" }] }, "example": { "statusCode": 409, "message": "A file appeared at \"archive/report.csv\" after this upload started, so the upload was not completed and its parts were discarded. Start the upload again with overwrite=true to replace that file.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } }, "502": { "$ref": "#/components/responses/MirrorFailed" } } }
     },
     "/documents/upload-abort": {
       "post": { "tags": ["Documents"], "summary": "Abort a multipart upload", "description": "Discards the parts uploaded so far. An upload that is already gone answers `aborted: true` as well.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/AbortUploadParams" } } } }, "responses": { "201": { "description": "Aborted", "content": { "application/json": { "schema": { "type": "object", "properties": { "aborted": { "type": "boolean", "enum": [true] } }, "required": ["aborted"] } } } } } }
     },
     "/documents/folders": {
-      "post": { "tags": ["Documents"], "summary": "Create a folder", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFolderParams" } } } }, "responses": { "201": { "description": "Created folder", "content": { "application/json": { "schema": { "type": "object", "properties": { "created": { "type": "boolean", "enum": [true] }, "path": { "type": "string" } }, "required": ["created", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" } } }
+      "post": { "tags": ["Documents"], "summary": "Create a folder", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateFolderParams" } } } }, "responses": { "201": { "description": "Created folder", "content": { "application/json": { "schema": { "type": "object", "properties": { "created": { "type": "boolean", "enum": [true] }, "path": { "type": "string" } }, "required": ["created", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/Conflict" }, "502": { "$ref": "#/components/responses/MirrorFailed" } } }
     },
     "/documents/move": {
-      "post": { "tags": ["Documents"], "summary": "Move a file or folder", "description": "`to` is the full new path, including the name. What is already at `to` is not replaced: a file onto a file, or a folder onto a folder, answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MoveParams" } } } }, "responses": { "201": { "description": "Moved", "content": { "application/json": { "schema": { "type": "object", "properties": { "moved": { "type": "boolean", "enum": [true] }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["moved"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Move a file or folder", "description": "`to` is the full new path, including the name. What is already at `to` is not replaced: a file onto a file, or a folder onto a folder, answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. With `overwrite: true`, a folder that moves into the folder it lies in (`a/b` to `a`) is still refused when it holds a folder of its own name (`a/b/b`): a 409 with no `code`, and nothing was changed. Rename the inner folder first. Such a 409 comes too, with or without `overwrite`, when there is a file and a folder at `a/b`, and the folder holds another file `a/b/b` that would replace the file `a/b`: rename `a/b/b` first. A new path that is too long for the storage answers 400, and nothing is moved: with the storage prefix of the connection, a path has at most 1,024 bytes. For a folder, this holds for each file in it, and the message names the file with the longest path, or the folder when its own new path is too long.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MoveParams" } } } }, "responses": { "201": { "description": "Moved", "content": { "application/json": { "schema": { "type": "object", "properties": { "moved": { "type": "boolean", "enum": [true] }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["moved"] } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": {"description": "Something is already at the destination and the request did not carry `overwrite: true` (`code: \"DESTINATION_EXISTS\"`), or the call is refused for another reason (no `code`, and `message` says which): a folder that moves into the folder it lies in would replace its own files, a path is in a pipeline folder and the request did not carry `force: true`, or your own SFTP server holds something at the destination that cannot be replaced. Nothing was changed.", "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/DestinationExistsError"}, {"$ref": "#/components/schemas/ErrorResponse"}]}, "example": {"statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv"}}}}, "502": { "$ref": "#/components/responses/MirrorFailed" } } }
     },
     "/documents/rename": {
-      "post": { "tags": ["Documents"], "summary": "Rename a file or folder", "description": "A file or folder that already has the new name is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameParams" } } } }, "responses": { "201": { "description": "Renamed", "content": { "application/json": { "schema": { "type": "object", "properties": { "renamed": { "type": "boolean", "enum": [true] }, "path": { "type": "string" }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["renamed", "path"] } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": { "$ref": "#/components/responses/DestinationExists" } } }
+      "post": { "tags": ["Documents"], "summary": "Rename a file or folder", "description": "A file or folder that already has the new name is not replaced: the call answers 409 with `code: \"DESTINATION_EXISTS\"` unless the body carries `overwrite: true`. With it, the file is replaced, or the two folders are merged and files of the same name are replaced. A new path that is too long for the storage answers 400, and nothing is moved: with the storage prefix of the connection, a path has at most 1,024 bytes. For a folder, this holds for each file in it, and the message names the file with the longest path, or the folder when its own new path is too long.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/RenameParams" } } } }, "responses": { "201": { "description": "Renamed", "content": { "application/json": { "schema": { "type": "object", "properties": { "renamed": { "type": "boolean", "enum": [true] }, "path": { "type": "string" }, "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Files that were copied but are still at the source, as paths relative to the connection root. Each one was uploaded again while the call ran, so it was not deleted: the copy can be the older file. Not in the answer when there is none." } }, "required": ["renamed", "path"] } } } }, "400": { "$ref": "#/components/responses/BadRequest" }, "403": { "$ref": "#/components/responses/Forbidden" }, "409": {"description": "Something is already at the destination and the request did not carry `overwrite: true` (`code: \"DESTINATION_EXISTS\"`), or the call is refused for another reason (no `code`, and `message` says which): a path is in a pipeline folder and the request did not carry `force: true`, or your own SFTP server holds something at the destination that cannot be replaced. Nothing was changed.", "content": {"application/json": {"schema": {"anyOf": [{"$ref": "#/components/schemas/DestinationExistsError"}, {"$ref": "#/components/schemas/ErrorResponse"}]}, "example": {"statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv"}}}}, "502": { "$ref": "#/components/responses/MirrorFailed" } } }
     },
     "/documents/object": {
-      "delete": { "tags": ["Documents"], "summary": "Delete a file", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+      "delete": { "tags": ["Documents"], "summary": "Delete a file", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "502": { "$ref": "#/components/responses/MirrorFailed" } } }
     },
     "/documents/folder": {
-      "delete": { "tags": ["Documents"], "summary": "Delete a folder and its contents", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" } } }
+      "delete": { "tags": ["Documents"], "summary": "Delete a folder and its contents", "description": "Pass force=true (admin/owner only) to override pipeline-folder protection.", "parameters": [ { "name": "connectionId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "path", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "force", "in": "query", "required": false, "schema": { "type": "boolean" } } ], "responses": { "200": { "description": "Deleted", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DeleteResult" } } } }, "403": { "$ref": "#/components/responses/Forbidden" }, "502": { "$ref": "#/components/responses/MirrorFailed" } } }
     },
     "/documents/bulk-delete": {
-      "post": { "tags": ["Documents"], "summary": "Delete multiple items", "description": "Returns the count deleted plus a per-item list of failures — a partial failure does not error.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteParams" } } } }, "responses": { "201": { "description": "Bulk delete result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteResult" } } } } } }
+      "post": { "tags": ["Documents"], "summary": "Delete multiple items", "description": "Returns the count deleted plus a per-item list of failures — a partial failure does not error. When the connection uses your own SFTP server, each item is deleted in FileFeed first and on your server second. An item in `failed` with `code: \"MIRROR_FAILED\"` is deleted in FileFeed, and your server can still have it. Send the same item again to try your server again. That also deletes what was uploaded to the path since.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteParams" } } } }, "responses": { "201": { "description": "Bulk delete result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteResult" } } } } } }
     },
     "/files/json": {
-      "get": { "tags": ["Files"], "summary": "Get a processed JSON file by name", "description": "Retrieve a processed JSON file's content, located by connection name, file name, and pipeline. Supply offset/limit to page an array file.", "parameters": [ { "name": "clientName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The connection's display name the file belongs to." }, { "name": "fileName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "File name, without extension." }, { "name": "pipelineId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" } }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } } ], "responses": { "200": { "description": "Processed JSON file content", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonFileResponse" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
+      "get": { "tags": ["Files"], "summary": "Get a processed JSON file by name", "description": "Retrieve a processed JSON file's content, located by `clientName`, the file name, and the pipeline. When several files had the same name, this is the newest one. Supply offset/limit to page an array file.", "parameters": [ { "name": "clientName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Not the display name of the connection. For an SFTP connection it is the `awsUserName`, for an email connection it is `email/` and the id of the connection. A name that is not in the workspace answers 404." }, { "name": "fileName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "File name, without extension." }, { "name": "pipelineId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" } }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } } ], "responses": { "200": { "description": "Processed JSON file content", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonFileResponse" } } } }, "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, there is no processed file with this name, and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/files/search": {
-      "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search rows across processed files belonging to the given pipeline runs. pipelineRunIds is required; omit searchTerm to return all rows.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }
+      "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search the rows of the original files of the given pipeline runs. pipelineRunIds is required. Without a searchTerm the answer has no results. The search stops at 10 matching rows in each file.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }
     },
     "/notifications/preferences/{clientId}": {
       "get": { "tags": ["Notifications"], "summary": "Get notification preferences", "description": "List a connection's notification preferences, ordered by event type then channel. The path segment is named `clientId` for back-compat — it is the connection id.", "parameters": [ { "name": "clientId", "in": "path", "required": true, "schema": { "type": "string" }, "description": "Connection id." } ], "responses": { "200": { "description": "Preferences", "content": { "application/json": { "schema": { "type": "array", "items": { "$ref": "#/components/schemas/NotificationPreference" } } } } } } },
@@ -698,7 +727,7 @@
       "post": { "tags": ["Webhooks"], "summary": "Subscribe Zapier to pipeline-run events", "description": "Registers a workspace-level PIPELINE_RUN_EVENT webhook that fires on every run.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "targetUrl": { "type": "string", "format": "uri" } }, "required": ["targetUrl"] } } } }, "responses": { "201": { "description": "Subscription", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ZapierPipelineRunSubscription" } } } } } }
     },
     "/webhooks/zapier/pipeline-run-events/unsubscribe": {
-      "delete": { "tags": ["Webhooks"], "summary": "Unsubscribe Zapier from pipeline-run events", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } } } }, "responses": { "200": { "description": "Unsubscribed", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" } }, "required": ["success"] } } } } } }
+      "delete": { "tags": ["Webhooks"], "summary": "Unsubscribe Zapier from pipeline-run events", "description": "Removes a subscription that the subscribe route made. The id of any other webhook is a 404. The `id` is in the body of the request. A client that sends no body with `DELETE` calls `DELETE /webhooks/{id}`, which removes the subscription too.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "type": "object", "properties": { "id": { "type": "string" } }, "required": ["id"] } } } }, "responses": { "200": { "description": "Unsubscribed", "content": { "application/json": { "schema": { "type": "object", "properties": { "success": { "type": "boolean" } }, "required": ["success"] } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/storage-forwarding/enabled": {
       "get": {
@@ -802,6 +831,7 @@
           "400": { "$ref": "#/components/responses/BadRequest" },
           "403": { "$ref": "#/components/responses/Forbidden" },
           "404": { "$ref": "#/components/responses/NotFound" },
+          "409": { "description": "Another request changed the rule while this one was handled. Nothing of this request was saved. Read the rule and send the change again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
           "503": { "$ref": "#/components/responses/ForwardingNotReady" }
         }
       },
@@ -932,6 +962,7 @@
       "NotFound": { "description": "Not found", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "Forbidden": { "description": "Forbidden — e.g. the role of the caller may not use this route, or a protected pipeline folder without admin + force.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
       "Conflict": { "description": "Conflict — e.g. the target already exists.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+      "MirrorFailed": { "description": "The change was made in FileFeed, and the same change on the connection's own SFTP server failed (`code: \"MIRROR_FAILED\"`). Your server can differ from FileFeed. `message` says what failed. Only for a connection that uses your own SFTP server.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MirrorFailedError" }, "example": { "statusCode": 502, "message": "The move succeeded in FileFeed, but mirroring it to your SFTP server failed: connect ECONNREFUSED 203.0.113.7:22", "error": "Bad Gateway", "code": "MIRROR_FAILED" } } } },
       "DestinationExists": { "description": "Something is already at the destination and the request did not carry `overwrite: true`. Nothing was changed.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/DestinationExistsError" }, "example": { "statusCode": 409, "message": "A file already exists at \"archive/report.csv\". Send overwrite=true to replace it.", "error": "Conflict", "code": "DESTINATION_EXISTS", "kind": "file", "path": "archive/report.csv" } } } }
     },
     "schemas": {
@@ -947,9 +978,10 @@
       "ErrorResponse": {
         "type": "object",
         "properties": {
-          "message": { "type": "string" },
+          "message": { "oneOf": [ { "type": "string" }, { "type": "array", "items": { "type": "string" } } ], "description": "A text, or a list of texts. Most `400` answers for a wrong field in the body or the query are a list." },
           "statusCode": { "type": "integer" },
-          "error": { "type": "string" }
+          "error": { "type": "string" },
+          "code": { "type": "string", "description": "Name of the cause, on the errors that have one. Match on it and not on `message`. `FEATURE_OFF` on a 404: the feature of this route is off for your workspace." }
         }
       },
       "MessageResponse": {
@@ -972,14 +1004,14 @@
           "mimetype": { "type": "string" },
           "metadata": { "type": "object", "additionalProperties": true },
           "status": { "$ref": "#/components/schemas/PipelineRunStatus" },
-          "pipelineDirection": { "type": "string", "enum": ["inbound", "outbound"], "description": "Direction of the pipeline that produced this run." },
+          "pipelineDirection": { "type": "string", "enum": ["inbound", "outbound", null], "nullable": true, "description": "Direction of the pipeline that produced this run. Null when the pipeline was deleted." },
           "errorMessage": { "type": "string" },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" },
           "processedAt": { "type": "string", "format": "date-time" },
           "clientId": { "type": "string" },
           "schemaId": { "type": "string" },
-          "pipelineId": { "type": "string" },
+          "pipelineId": { "type": "string", "nullable": true, "description": "Null when the pipeline was deleted." },
           "pipelineName": { "type": "string", "nullable": true, "description": "Name of the originating pipeline. `DELETED PIPELINE` when the pipeline was deleted." },
           "isPipelineDeleted": { "type": "boolean", "description": "True when the originating pipeline has been deleted." },
           "client": { "type": "object", "nullable": true, "description": "Originating connection's display name, resolved from the SFTP/email child connection.", "properties": { "name": { "type": "string", "nullable": true } } }
@@ -1083,7 +1115,7 @@
           "useHostedSFTP": { "type": "boolean" },
           "awsUserName": { "type": "string", "description": "Server-generated SFTP username slug for a FileFeed-hosted connection. (Outbound uploads reference a connection by its human-readable `name`, not this slug.)" },
           "awsPublicKey": { "type": "string" },
-          "ipWhitelist": { "type": "array", "items": { "type": "string" } },
+          "ipWhitelist": { "type": "array", "nullable": true, "items": { "type": "string" }, "description": "Addresses and CIDR ranges that may sign in to the FileFeed-hosted SFTP login. Null or empty: every address. On version `2024-09-01` this is the JSON text of the array.", "example": ["203.0.113.7", "198.51.100.0/24"] },
           "sftpServerDataId": { "type": "string" },
           "sftpServer": { "$ref": "#/components/schemas/SftpServerData" },
           "emailInbox": { "$ref": "#/components/schemas/EmailInbox" },
@@ -1282,7 +1314,7 @@
           "name": { "type": "string" },
           "description": { "type": "string" },
           "url": { "type": "string", "format": "uri" },
-          "eventType": { "type": "string", "description": "Defaults to GENERAL. Set server-side; not accepted on create/update." },
+          "eventType": { "type": "string", "description": "Set server-side; not accepted on create/update. `GENERAL`, `PIPELINE_RUN_FINISHED` for a subscription to finished runs, or `PIPELINE_RUN_EVENT` for a subscription made with `/webhooks/zapier/pipeline-run-events/subscribe`." },
           "headers": { "type": "object", "nullable": true, "additionalProperties": { "type": "string" }, "description": "The extra headers of each call, with their values. Unlike the signing `secret` they are in every read, so everyone who can list the webhooks of the workspace can read a key that you put here." },
           "isActive": { "type": "boolean" },
           "createdAt": { "type": "string", "format": "date-time" },
@@ -1311,6 +1343,57 @@
       },
       "UpdateWebhookParams": {
         "allOf": [ { "$ref": "#/components/schemas/CreateWebhookParams" } ]
+      },
+      "WebhookSubscriptionEvent": {
+        "type": "string",
+        "enum": ["FILE_UPLOADED", "PIPELINE_RUN_FINISHED"],
+        "description": "`FILE_UPLOADED`: a file arrived in the storage of a connection, outside the folder of a pipeline. `PIPELINE_RUN_FINISHED`: a pipeline run ended as `completed`, `delivered` or `failed`. The same word is in `event` of the call."
+      },
+      "CreateWebhookSubscriptionParams": {
+        "type": "object",
+        "properties": {
+          "targetUrl": { "type": "string", "format": "uri", "maxLength": 2048, "description": "The URL to call. A public http or https address.", "example": "https://example.com/hooks/filefeed" },
+          "events": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/components/schemas/WebhookSubscriptionEvent" } },
+          "connectionId": { "type": "string", "nullable": true, "minLength": 1, "maxLength": 64, "description": "Only files of this connection. Null or left out: every connection, those made later included. Refused together with `PIPELINE_RUN_FINISHED`." },
+          "name": { "type": "string", "minLength": 1, "maxLength": 200, "description": "Name of the webhook, unique in the workspace. Left out: FileFeed makes one." },
+          "description": { "type": "string", "maxLength": 1000 }
+        },
+        "required": ["targetUrl", "events"]
+      },
+      "WebhookSubscription": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string", "description": "Id of the webhook. `DELETE /webhooks/{id}` ends the subscription." },
+          "secret": { "type": "string", "description": "HMAC signing secret. `GET /webhooks/{id}/secret` returns it again." },
+          "targetUrl": { "type": "string", "format": "uri" },
+          "events": { "type": "array", "items": { "$ref": "#/components/schemas/WebhookSubscriptionEvent" } },
+          "connectionId": { "type": "string", "nullable": true, "description": "Null: every connection of the workspace." },
+          "name": { "type": "string" }
+        },
+        "required": ["id", "secret", "targetUrl", "events", "connectionId", "name"]
+      },
+      "PipelineRunFinishedEventData": {
+        "type": "object",
+        "description": "`data` of a `PIPELINE_RUN_FINISHED` call.",
+        "properties": {
+          "id": { "type": "string", "description": "Pipeline run id." },
+          "status": { "type": "string", "enum": ["completed", "delivered", "failed"] },
+          "filename": { "type": "string" },
+          "size": { "type": "integer", "description": "Bytes." },
+          "mimetype": { "type": "string", "nullable": true },
+          "recordCount": { "type": "integer", "nullable": true, "description": "Rows of the processed file. Null when it is not known, for example for a failed run." },
+          "errorMessage": { "type": "string", "nullable": true },
+          "pipelineId": { "type": "string", "nullable": true },
+          "pipelineName": { "type": "string", "nullable": true },
+          "pipelineDirection": { "type": "string", "nullable": true, "description": "`inbound` or `outbound`." },
+          "connectionId": { "type": "string" },
+          "connectionName": { "type": "string", "nullable": true },
+          "schemaId": { "type": "string", "nullable": true },
+          "createdAt": { "type": "string", "format": "date-time" },
+          "updatedAt": { "type": "string", "format": "date-time" },
+          "processedAt": { "type": "string", "format": "date-time", "nullable": true }
+        },
+        "required": ["id", "status", "filename", "size", "mimetype", "recordCount", "errorMessage", "pipelineId", "pipelineName", "pipelineDirection", "connectionId", "connectionName", "schemaId", "createdAt", "updatedAt", "processedAt"]
       },
       "WebhookDelivery": {
         "type": "object",
@@ -1637,6 +1720,18 @@
         },
         "required": ["connectionId", "path", "newName"]
       },
+      "MirrorFailedError": {
+        "type": "object",
+        "description": "Answer of a change that was made in FileFeed and failed on the connection's own SFTP server.",
+        "properties": {
+          "statusCode": { "type": "integer", "enum": [502] },
+          "message": { "type": "string" },
+          "error": { "type": "string", "enum": ["Bad Gateway"] },
+          "code": { "type": "string", "enum": ["MIRROR_FAILED"] },
+          "keptAtSource": { "type": "array", "items": { "type": "string" }, "description": "Only on a move or a rename: the files that were uploaded again under their old path while the call ran, and are still there in FileFeed. Not in the answer when there is none." }
+        },
+        "required": ["statusCode", "message", "error", "code"]
+      },
       "DestinationExistsError": {
         "type": "object",
         "description": "Answer of an upload ticket, the end of a multipart upload, a move or a rename onto a path that is taken.",
@@ -1674,7 +1769,11 @@
       },
       "BulkDeleteFailure": {
         "type": "object",
-        "properties": { "path": { "type": "string" }, "reason": { "type": "string" } },
+        "properties": {
+          "path": { "type": "string" },
+          "reason": { "type": "string" },
+          "code": { "type": "string", "enum": ["MIRROR_FAILED"], "description": "`MIRROR_FAILED`: the item was deleted in FileFeed, and only the delete on the connection's own SFTP server failed. Without it the delete in FileFeed failed, and a folder can be deleted in part." }
+        },
         "required": ["path", "reason"]
       },
       "BulkDeleteResult": {
@@ -1698,9 +1797,9 @@
         "type": "object",
         "properties": {
           "pipelineRunIds": { "type": "array", "items": { "type": "string" }, "minItems": 1 },
-          "searchTerm": { "type": "string", "description": "Omit to return all rows from the given runs." },
-          "fieldName": { "type": "string" },
-          "exactMatch": { "type": "boolean" },
+          "searchTerm": { "type": "string", "description": "At least 2 characters. Without it the answer has no results; read all rows of a run with `GET /files/pipeline-runs/{id}`." },
+          "fieldName": { "type": "string", "description": "Search only this field and the values below it. Use the name in the original file, before the mapping of the pipeline. A path searches one of them: `address.city`, and `lines.sku` for a field of each object in a list." },
+          "exactMatch": { "type": "boolean", "description": "The whole value must be equal to the term. In a list of plain values, one of the values can match." },
           "caseSensitive": { "type": "boolean" },
           "offset": { "type": "integer" },
           "limit": { "type": "integer", "description": "1–1000." }
@@ -1715,18 +1814,27 @@
           "pipelineName": { "type": "string" },
           "clientName": { "type": "string" },
           "rowIndex": { "type": "integer" },
-          "rowData": { "type": "object", "additionalProperties": true },
-          "matchingFields": { "type": "array", "items": { "type": "string" } },
+          "rowData": { "type": "object", "additionalProperties": true, "description": "The values that match, by the names in `matchingFields`. A list of plain values comes whole. A field of the objects in a list has the list of its values that match. A row with hundreds of matches below its fields gives the first ones." },
+          "matchingFields": { "type": "array", "items": { "type": "string" }, "description": "The fields where the term was found, by their names in the original file. A value below a field has its path as its name: `address.city`, and `lines.sku` for a field of the objects in a list." },
           "processedAt": { "type": "string", "format": "date-time" }
         },
         "required": ["pipelineRunId", "filename", "rowIndex", "rowData", "matchingFields", "processedAt"]
+      },
+      "FileNotSearched": {
+        "type": "object",
+        "properties": {
+          "pipelineRunId": { "type": "string" },
+          "filename": { "type": "string" },
+          "reason": { "type": "string", "enum": ["FILE_NOT_FOUND", "FILE_TOO_LARGE", "FILE_UNREADABLE"], "description": "FILE_NOT_FOUND: the file is no longer in storage, also when a newer file with the same name replaced it. FILE_TOO_LARGE: it is above the size that the search reads. FILE_UNREADABLE: it could not be read to its end." }
+        },
+        "required": ["pipelineRunId", "filename", "reason"]
       },
       "SearchResults": {
         "type": "object",
         "properties": {
           "results": { "type": "array", "items": { "$ref": "#/components/schemas/SearchResultItem" } },
-          "pagination": { "type": "object", "properties": { "total": { "type": "integer" }, "offset": { "type": "integer" }, "limit": { "type": "integer" }, "returned": { "type": "integer" } } },
-          "metadata": { "type": "object", "properties": { "searchTerm": { "type": "string" }, "caseSensitive": { "type": "boolean" }, "searchDurationMs": { "type": "integer" }, "filesSearched": { "type": "integer" } } }
+          "pagination": { "type": "object", "properties": { "total": { "type": "integer", "description": "The matches found, with at most 10 from each file." }, "offset": { "type": "integer" }, "limit": { "type": "integer" }, "returned": { "type": "integer" } } },
+          "metadata": { "type": "object", "properties": { "searchTerm": { "type": "string" }, "caseSensitive": { "type": "boolean" }, "searchDurationMs": { "type": "integer" }, "filesSearched": { "type": "integer", "description": "How many files were searched." }, "filesNotSearched": { "type": "array", "description": "The files that could not be searched. For these, no result does not mean no match.", "items": { "$ref": "#/components/schemas/FileNotSearched" } } } }
         },
         "required": ["results", "pagination", "metadata"]
       },

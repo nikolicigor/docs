@@ -286,6 +286,15 @@ For endpoint details and payload schemas, see the API Reference.
     console.log(page.folders, page.files);
     ```
 
+    A connection can use your own SFTP server. A change is then made in FileFeed
+    first and on your server second. When only the second step fails, the call
+    rejects with `502` and `error.data.code` is `"MIRROR_FAILED"`: the change is
+    made in FileFeed, so do not send a move or a rename again. `bulkDelete` does
+    not reject. It puts the same `code` on the item in `failed`, and the same
+    item sent again tries your server again. That also deletes what was uploaded
+    to the path since. `deleteObject` sent again answers `404` and does not try
+    your server again: use `bulkDelete` for that.
+
     `createUploadTicket`, `move` and `rename` do not replace what is already at
     the destination. The API answers `409` with `code: "DESTINATION_EXISTS"`,
     `kind` (`"file"` or `"folder"`) and `path`. Pass `overwrite: true` to
@@ -305,6 +314,12 @@ For endpoint details and payload schemas, see the API Reference.
     runs stays there. The result then has `keptAtSource`, a list of paths: a
     copy is at the destination, and the newest file is at the source. The field
     is not there when there is no such file.
+
+    When the connection uses your own SFTP server, the same move is made there
+    after it. If that fails, the call rejects with `502`: the files have moved in
+    FileFeed, and your server can differ from it. `message` says what failed. When
+    a file stayed at the source, the error has the same list in
+    `error.data.keptAtSource`.
 
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
@@ -336,15 +351,24 @@ For endpoint details and payload schemas, see the API Reference.
     `code: "DESTINATION_EXISTS"`; that file is kept and the uploaded parts are
     discarded. To replace the file, ask for a new ticket with
     `overwrite: true`. A `409` without a `code` means that another request
-    changed the name at that moment: the parts are discarded too, start the
-    upload again. You may call `completeUpload` again for such a ticket: when
-    the upload is already complete it resolves like the first time and starts
-    no second pipeline run.
+    changed the name at that moment, or that this upload was finished or
+    discarded before and its file is not at the name: start the upload again.
+
+    You may call `completeUpload` again, for a ticket made with or without
+    `overwrite`. When the upload is already complete and its file is still at
+    the name, the call resolves like the first time and starts no second
+    pipeline run. On a connection with your own SFTP server, each repeat also
+    copies the file to that server again. If another file is there by then, or
+    only a part of this one from a copy that broke off, a ticket made with
+    `overwrite: true` replaces it. For a ticket made without it the call rejects
+    with `502`: upload the file again with `overwrite: true`.
 
     <Note>
     `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
     2.8.0**. With an older SDK the API answers the same, and TypeScript does
-    not know the fields.
+    not know the fields. Some fields are not in the types of 2.8.0 yet: `code`,
+    `kind`, `path` and `keptAtSource` of `error.data`, and `code` of an item in
+    `failed`. The API sends them, and TypeScript does not know them.
     </Note>
   </Accordion>
 
@@ -354,7 +378,7 @@ For endpoint details and payload schemas, see the API Reference.
 
     | Method | Signature | Description |
     |---|---|---|
-    | getJson | `getJson({ clientName, fileName, pipelineId, offset?, limit? })` | Fetch a processed JSON file by name. |
+    | getJson | `getJson({ clientName, fileName, pipelineId, offset?, limit? })` | Fetch a processed JSON file by name. `clientName` is not the display name here: it is the `awsUserName` of an SFTP connection, or `email/` and the id of an email connection. |
     | search | `search({ pipelineRunIds, searchTerm?, ... })` | Search rows across processed files. |
 
     ```ts

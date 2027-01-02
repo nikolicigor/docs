@@ -26,15 +26,17 @@ use. Send the version you want to pin to as a header:
 FileFeed-Version: 2026-05-25
 ```
 
-If you omit the header, the API uses `2024-09-01`. The default version that the
-dashboard shows for your workspace does not change this, so send the header on
-every request.
+If you omit the header, the API uses the default version of your workspace. An
+admin sees it and changes it on the **API version** page of the dashboard, and
+`GET /account` returns it as `workspace.apiVersion`. Send the header on every
+request, so that a change of that default does not change what your integration
+gets.
 
 ### Available versions
 
 | Version       | Status      | Notes                                                       |
 | ------------- | ----------- | ----------------------------------------------------------- |
-| `2026-05-25`  | **Latest**  | Renames `Client` → `Connection`. Identical shape, new name. |
+| `2026-05-25`  | **Latest**  | Renames `Client` → `Connection`. `ipWhitelist` is an array. |
 | `2024-09-01`  | Deprecated  | Baseline. Sunsets on **2027-05-25**.                        |
 
 See the [migration guide](/migration/v1-to-v2) for upgrade instructions and
