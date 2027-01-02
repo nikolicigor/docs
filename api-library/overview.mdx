@@ -306,6 +306,30 @@ For endpoint details and payload schemas, see the API Reference.
     copy is at the destination, and the newest file is at the source. The field
     is not there when there is no such file.
 
+    A folder with many files can take longer to move than one call. The call
+    then rejects with status `504` and `code: "MOVE_STILL_RUNNING"`, and the
+    move goes on. Ask how it ends with the `moveId` of the error:
+
+    ```ts
+    try {
+      await filefeed.documents.move({ connectionId: 'conn_1', from: 'inbox', to: 'archive' });
+    } catch (error) {
+      if (error.data?.code !== 'MOVE_STILL_RUNNING') throw error;
+      const { moveId } = error.data;
+      let move;
+      do {
+        await new Promise((resolve) => setTimeout(resolve, 5000));
+        move = await filefeed.documents.getMove({ connectionId: 'conn_1', moveId });
+      } while (move.status === 'running');
+      // move.status is 'done' or 'failed' (then move.error.message says why).
+    }
+    ```
+
+    The same call sent again joins the move that runs. A call that uses one of
+    the two folders for another move rejects with `409` and
+    `code: "ANOTHER_MOVE_RUNNING"`. `pipelines.update` with a new `name` works
+    in the same way, because it renames the folder of the pipeline.
+
     A ticket made without `overwrite` also cannot replace a file that takes
     the name after the ticket. Send the PUT with the ticket's `headers` exactly
     as returned:
@@ -344,7 +368,7 @@ For endpoint details and payload schemas, see the API Reference.
     <Note>
     `overwrite` and `keptAtSource` are in the types from **`@filefeed/sdk`
     2.8.0**. With an older SDK the API answers the same, and TypeScript does
-    not know the fields.
+    not know the fields. `getMove` and `waitSeconds` come with the next version.
     </Note>
   </Accordion>
 

@@ -175,6 +175,17 @@ These shipped within `2026-05-25` and are backwards compatible:
   goes to `a/b/f.csv`, a file of the same move. Now it answers `409` with no
   `code`, and nothing is changed. Rename the inner folder first, then send the
   move again.
+- **The move of a big folder ends with an answer.** `POST /documents/move` and
+  `POST /documents/rename` of a folder, and `PATCH /pipelines/{id}` with a new
+  name, used to end with an empty `504` after 60 seconds while the work went on.
+  Now the request waits up to `waitSeconds` (new in the body, 0 to 50, default
+  50). When the move takes longer, the answer is a `504` with
+  `code: "MOVE_STILL_RUNNING"` and a `moveId`, and the move goes on. The new
+  `GET /documents/moves/{moveId}?connectionId=` says `running`, `done` or
+  `failed`. The same request sent again joins the move that runs, or gets its
+  result up to an hour after it ended. Another move that uses one of these
+  folders answers `409` with `code: "ANOTHER_MOVE_RUNNING"`, and so does a
+  pipeline that is to get the old or the new name meanwhile.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
