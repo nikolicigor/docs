@@ -85,7 +85,8 @@ character outside `a-z` and `0-9` becomes a hyphen, and a hyphen joins the two.
 A connection named `Acme` in a workspace named `YourCo` gets `acme-yourco`. A
 connection named `Acme Logistics Inc.` in the same workspace gets
 `acme-logistics-inc--yourco`. If the username is already taken, FileFeed adds
-a hyphen and six random characters, for example `acme-yourco-k3x9p2`.
+a hyphen and six random characters, for example `acme-yourco-k3x9p2`. You cannot
+pick it: an `awsUserName` in the request is ignored, so read it from the answer.
 
 To sign in, the sender needs the host, the port, this username and the password
 or SSH key of the login. [Connect to hosted SFTP](/automated-flows/sftp-clients)
