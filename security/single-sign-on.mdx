@@ -87,6 +87,10 @@ The issuer is your Okta domain, for example `https://acme.okta.com`. If your
 company uses a custom authorization server for sign-in, the issuer is
 `https://acme.okta.com/oauth2/default`, or ends in the ID of that server.
 
+There is nothing to switch on for the email address. When Okta leaves it out of
+the ID token, FileFeed asks Okta's userinfo endpoint for it. The address of the
+person must be verified at Okta.
+
 Okta's own pages:
 [create an OIDC app integration](https://help.okta.com/en-us/content/topics/apps/apps_app_integration_wizard_oidc.htm),
 [authorization servers](https://developer.okta.com/docs/concepts/auth-servers/).
@@ -110,15 +114,16 @@ Directory (tenant) ID of step 3. FileFeed refuses an issuer with `common`,
 `organizations` or `consumers` in the place of the tenant ID, and the tenant of
 personal Microsoft accounts: those addresses are not one company.
 
-Two things to know about Entra ID:
+Three things to know about Entra ID:
 
 - A client secret of Entra ID expires, after 24 months at the latest. Enter the
   new secret in FileFeed before the old one ends, or sign-in stops on that day.
 - FileFeed needs the email address of the person. Entra ID sends it only for a
   user who has an email address in the directory. A user without one is refused.
-- Entra ID has no claim `email_verified`. For an issuer of one tenant, in the
-  form above, FileFeed accepts a sign-in without it. If your tenant sends the
-  optional claim `xms_edov`, it must be `true`.
+- There is nothing to switch on for `email_verified`. Entra ID has no such
+  claim, and for an issuer of one tenant, in the form above, FileFeed accepts a
+  sign-in without it. If your tenant puts the optional claim `xms_edov` into the
+  ID token, it must be the boolean `true`.
 
 Microsoft's own pages:
 [register an application](https://learn.microsoft.com/en-us/entra/identity-platform/quickstart-register-app),
@@ -140,7 +145,9 @@ The issuer is `https://accounts.google.com`.
 
 With Google, FileFeed also checks the claim `hd`, the Google Workspace domain of
 the account. It must be one of your allowed email domains. A private Google
-account is refused, also when it uses an address of your company.
+account is refused, also when it uses an address of your company. There is
+nothing to switch on for the email address: Google sends `email_verified` in the
+ID token.
 
 Google's own pages:
 [manage OAuth clients](https://support.google.com/cloud/answer/15549257),
@@ -155,16 +162,17 @@ and accepts a client secret at its token endpoint. Register a web application,
 enter the redirect address, allow the scopes `openid email profile`, and enter
 the issuer exactly as the provider shows it.
 
-The ID token must carry the claim `email_verified` with the value `true`. This
-is what the providers write about it:
+The provider must also confirm the email address of the person. See
+[The confirmed email address](#the-confirmed-email-address) for the exact rule.
 
-- Auth0 and Google send the claim with the scope `email`.
-- OneLogin leaves the claim out until you switch it on. See
+- Auth0 sends the claim `email_verified` with the scope `email`. There is nothing
+  to switch on.
+- OneLogin leaves the claim out until you switch it on: a custom user attribute
+  `email_verified` with the value `true` for each person, and a parameter
+  `email_verified` of the application that is mapped to it. See
   [OneLogin's guide](https://developers.onelogin.com/openid-connect/guides/email-verified).
-- Okta lists the claim for the scope `email`. Its reference also says that the
-  ID token may not hold every claim of a scope. If a sign-in ends with "Your
-  identity provider did not confirm your email address", check at Okta that the
-  ID token holds `email_verified`.
+- With any other provider, look for a setting that sends `email_verified` in the
+  ID token or at the userinfo endpoint. One of the two is enough.
 
 ## The fields
 
@@ -201,10 +209,8 @@ A sign-in through your provider is accepted when all of this holds:
 
 - The provider sends the email address of the person, and it is in one of your
   allowed email domains.
-- The provider confirms the address: the ID token carries `email_verified` with
-  the value `true`. A token without the claim, or with any other value, is
-  refused. The one exception is Microsoft Entra ID, which has no such claim:
-  for an issuer of one tenant FileFeed accepts a token without it.
+- The provider confirms the address. See
+  [The confirmed email address](#the-confirmed-email-address).
 - The person is not removed from your team.
 
 At the first sign-in FileFeed looks for the person by email address, in your
@@ -229,9 +235,27 @@ From then on FileFeed knows the person by the identifier your provider sends
 (`sub`), not by the email address. A changed email address at the provider does
 not create a second account.
 
+When you make a member an admin, point 2 applies to that person at the next
+single sign-on: the login page asks for the password once.
+
 A person you removed from the team stays refused, also when the provider still
 lets them in. Removing a person at your provider stops their next sign-in; to
 take them off the list, remove them on the **Team** page too.
+
+### The confirmed email address
+
+- FileFeed reads `email` and `email_verified` from the ID token. When one of them
+  is missing there, it asks the userinfo endpoint of your provider. A claim in
+  the ID token always wins.
+- `email_verified` must be `true`, as a boolean or as the text `"true"`. Any
+  other value is refused.
+- When neither place has the claim, the sign-in is refused. The one exception is
+  Microsoft Entra ID, which has no such claim: for an issuer of one tenant
+  FileFeed accepts a sign-in without it.
+- The userinfo endpoint must name the same person (`sub`) as the ID token and
+  answer with plain JSON. A signed or encrypted answer is not supported. When it
+  names another email address than the ID token, its `email_verified` does not
+  count.
 
 ## The sign-in rule
 
@@ -273,7 +297,7 @@ FileFeed is still asked for the code when signing in with a password.
 | The login page says | What to do |
 |---|---|
 | Your email address is not in a domain this workspace accepts | Add the domain under **Allowed email domains**, or sign in with an account of your company. With Google, the Workspace domain of the account must be in the list. |
-| Your identity provider did not confirm your email address | The provider sent no email address, or the ID token did not carry `email_verified` with the value `true`. Fix the address of the person at the provider, or switch the claim on there. |
+| Your identity provider did not confirm your email address | The provider sent no email address, or did not send `email_verified` with the value `true`, neither in the ID token nor at its userinfo endpoint. Fix the address of the person at the provider, or switch the claim on there. See [The confirmed email address](#the-confirmed-email-address). |
 | An account for this email already exists. Sign in with its password once | The account is an admin or owner and has not used single sign-on before. Sign in with the password, and the authenticator code if the account has one. Single sign-on works from then on. |
 | This account cannot use single sign-on | The account is not a teammate of the workspace, for example a client user. It signs in with its email and password. |
 | You have an open invite to this workspace | The invite is for an admin. Open the link in the invite email and set a password. |
