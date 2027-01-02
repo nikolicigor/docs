@@ -169,6 +169,12 @@ These shipped within `2026-05-25` and are backwards compatible:
   delete the version they started with. A newer file under the same path stays,
   and the answer lists that path in the new field `keptAtSource`. The field is
   not there when there is no such file.
+- **A folder with a folder of its own name does not move into the folder it
+  lies in.** `POST /documents/move` from `a/b` to `a` with `overwrite: true`
+  could lose a file when `a/b` holds a folder `b` too, because `a/b/b/f.csv`
+  goes to `a/b/f.csv`, a file of the same move. Now it answers `409` with no
+  `code`, and nothing is changed. Rename the inner folder first, then send the
+  move again.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
