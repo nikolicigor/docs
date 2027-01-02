@@ -76,6 +76,7 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get pipeline run data (paginated)",
+        "description": "The processed rows of this run. Each run keeps its own rows, also when several files of the pipeline had the same name. Runs from before this rule give the rows of the newest file with their name.",
         "operationId": "getPipelineRunData",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
@@ -83,7 +84,10 @@
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000 } }
         ],
         "responses": {
-          "200": { "description": "Processed data page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRunDataResponse" }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } }
+          "200": { "description": "Processed data page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRunDataResponse" }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } },
+          "400": { "description": "`offset` or `limit` is not a number, the pipeline of the run was deleted, or the processed file is too large to read. The same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "404": { "description": "There is no such run, or it has no rows: it failed before it made any, or its processed file was deleted.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } },
+          "502": { "description": "The processed file could not be read from storage at this moment. Try again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
     },
