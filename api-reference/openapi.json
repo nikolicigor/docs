@@ -493,7 +493,7 @@
         "tags": ["Storage Events"],
         "summary": "List arrived files",
         "operationId": "listStorageEvents",
-        "description": "The files that arrived in the storage of the workspace, newest first, by SFTP, by email or through FileFeed. A row is kept for 90 days. To read everything since your last call, send `from` and pass `nextCursor` back as `cursor`, with the same other parameters, until it is null. Answers 404 while storage events are off for the workspace.",
+        "description": "The files that arrived in the storage of the workspace, newest first, by SFTP, by email or through FileFeed. A row is kept for 90 days, or until its connection is deleted. To read everything since your last call, send `from` and pass `nextCursor` back as `cursor`, with the same other parameters, until it is null. Answers 404 while storage events are off for the workspace.",
         "parameters": [
           { "name": "connectionId", "in": "query", "required": false, "schema": { "type": "string", "maxLength": 64 }, "description": "Only files of this connection." },
           { "name": "from", "in": "query", "required": false, "schema": { "type": "string", "format": "date-time" }, "description": "Only files detected at or after this instant (ISO 8601)." },
@@ -751,7 +751,7 @@
         "tags": ["Forwarding"],
         "summary": "Create a forwarding rule",
         "operationId": "createForwardingRule",
-        "description": "Copy every file that arrives in a connection to a destination you own. Send the block that belongs to `destinationType`: `s3` or `sftp`. Files that arrive after the rule is created are copied. A workspace can have up to 50 rules. Answers 404 while forwarding is off for the workspace.",
+        "description": "Copies the files that arrive in a connection to a destination you own. Files in the folder of a pipeline are left out unless `includePipelineFolders` is true. A file above the size limit of forwarding is not copied: its delivery is `FAILED` with the code `too_large`. Send the block that belongs to `destinationType`: `s3` or `sftp`. Files that arrive after the rule is created are copied. A workspace can have up to 50 rules. Answers 404 while forwarding is off for the workspace.",
         "requestBody": {
           "required": true,
           "content": { "application/json": { "schema": { "$ref": "#/components/schemas/CreateForwardingRuleParams" } } }
@@ -788,7 +788,7 @@
         "tags": ["Forwarding"],
         "summary": "Update a forwarding rule",
         "operationId": "updateForwardingRule",
-        "description": "Rename a rule, pause it with `enabled: false`, or change its destination. Only what is sent changes. A secret that is left out stays as stored, except when the party it is shown to changes: a new S3 `accessKeyId`, or a new SFTP `host`, `port` or `username`. Then send the secret again in the same request. Without it the answer is 400 and nothing changes. To change the kind of destination, send `destinationType` and the complete block of the new kind.",
+        "description": "Rename a rule, turn it off with `enabled: false`, or change its destination. Files that wait when a rule is turned off, and files that arrive while it is off, are not copied later, also not after it is turned on again. Only what is sent changes. A secret that is left out stays as stored, except when the party it is shown to changes: a new S3 `accessKeyId`, or a new SFTP `host`, `port` or `username`. Then send the secret again in the same request. Without it the answer is 400 and nothing changes. To change the kind of destination, send `destinationType` and the complete block of the new kind.",
         "parameters": [{"name": "id", "in": "path", "required": true, "schema": {"type": "string"}, "description": "Rule id."}],
         "requestBody": {
           "required": true,
@@ -1810,7 +1810,7 @@
           "usage": { "$ref": "#/components/schemas/AccountUsage" },
           "limitsEnforced": {
             "type": "boolean",
-            "description": "When true, a new connection above `plan.limits.connections` and an upload above `plan.limits.storageBytes` are refused with `code: \"PLAN_LIMIT_REACHED\"`."
+            "description": "When true, a new connection above `plan.limits.connections` and an upload through `/documents` above `plan.limits.storageBytes` are refused with `code: \"PLAN_LIMIT_REACHED\"`. The limits for pipelines, schemas and webhooks do not depend on this field: a create above them answers 400."
           },
           "features": { "$ref": "#/components/schemas/AccountFeatures" }
         },
@@ -1818,7 +1818,7 @@
       },
       "AccountPlanLimits": {
         "type": "object",
-        "description": "Limits of the plan. Null: no limit is known for the workspace. It never means zero.",
+        "description": "Limits of the plan. Null: no limit is set for the workspace. With null in `connections` or `storageBytes` nothing is refused. With null in `pipelines`, `schemas` or `webhooks` a create is refused.",
         "properties": {
           "connections": { "type": "integer", "nullable": true },
           "storageBytes": { "type": "integer", "format": "int64", "nullable": true, "example": 1073741824 },
@@ -1880,7 +1880,7 @@
         "properties": {
           "id": { "type": "string", "description": "Also `data.id` of the `FILE_UPLOADED` webhook." },
           "connectionId": { "type": "string" },
-          "connectionName": { "type": "string", "nullable": true, "description": "Name of the connection now. Null when it was deleted." },
+          "connectionName": { "type": "string", "nullable": true, "description": "Name of the connection now." },
           "path": { "type": "string", "description": "Path relative to the root of the connection.", "example": "inbox/2026-12/report.csv" },
           "filename": { "type": "string", "example": "report.csv" },
           "size": { "type": "integer", "format": "int64", "description": "Size in bytes.", "example": 48213 },
@@ -2080,6 +2080,7 @@
       },
       "ForwardingS3Destination": {
         "type": "object",
+        "nullable": true,
         "description": "An Amazon S3 destination as returned. The secret access key is never part of it.",
         "properties": {
           "bucket": { "type": "string" },
@@ -2092,6 +2093,7 @@
       },
       "ForwardingSftpDestination": {
         "type": "object",
+        "nullable": true,
         "description": "An SFTP destination as returned. Password, private key and passphrase are never part of it.",
         "properties": {
           "host": { "type": "string" },
@@ -2116,12 +2118,12 @@
           "pathPrefix": { "type": "string", "nullable": true, "description": "Null: every path." },
           "includePipelineFolders": { "type": "boolean" },
           "destinationType": { "$ref": "#/components/schemas/ForwardingDestinationType" },
-          "s3": { "type": "object", "allOf": [{"$ref": "#/components/schemas/ForwardingS3Destination"}], "nullable": true },
-          "sftp": { "type": "object", "allOf": [{"$ref": "#/components/schemas/ForwardingSftpDestination"}], "nullable": true },
+          "s3": { "$ref": "#/components/schemas/ForwardingS3Destination" },
+          "sftp": { "$ref": "#/components/schemas/ForwardingSftpDestination" },
           "forwardFrom": {
             "type": "string",
             "format": "date-time",
-            "description": "Files that arrived before this instant are not copied."
+            "description": "Files that arrived before this instant are not copied. It is the time when the rule was created, or was last turned on again."
           },
           "createdAt": { "type": "string", "format": "date-time" },
           "updatedAt": { "type": "string", "format": "date-time" }
