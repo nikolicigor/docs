@@ -206,7 +206,16 @@ assistant uses `webhooks_test`.
 - The call comes from the address `52.204.16.46`. See [Addresses and keys](/automated-flows/addresses-and-keys).
 - The only filter is the connection. There is no filter by folder or file name; filter on `data.path` in your receiver.
 - Files that were in the folder before you added the notification are not reported.
+- It does not matter how a file came. A file that you upload in the dashboard, through an upload link or with `POST /documents/upload-url` is reported like one that came over SFTP.
 - A file that is moved or renamed inside FileFeed is reported as a new arrival under its new path.
+
+<Warning>
+**A workflow can start itself.** When a workflow starts on `FILE_UPLOADED` and
+uploads a file to the same connection, it gets a call for its own file and runs
+again. Skip your own files by `data.path`, or upload to a connection that the
+notification does not cover. A notification for **All connections** covers each
+of them.
+</Warning>
 
 <Warning>
 A failed call is not sent again. It is stored as a failed delivery, and the
@@ -222,6 +231,9 @@ Every arrival is kept for 90 days, whether a webhook was called or not.
 curl -s "https://api.sftpsync.io/storage-events?connectionId=<connection id>&from=2026-12-29T00:00:00Z" \
   -H "X-API-Key: $API_KEY"
 ```
+
+A `connectionId` that is no connection of your workspace gives an empty list, not
+an error.
 
 The answer is `{ "data": [...], "nextCursor": "..." }`, newest first, 50 rows a
 page (`limit` takes 1 to 200). Pass `nextCursor` back as `cursor` with the same
