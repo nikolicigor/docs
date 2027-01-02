@@ -49,6 +49,17 @@ The "Connection" rename.
   now aliases for `Connection`, `CreateConnectionParams`,
   `UpdateConnectionParams`. Source-compatible — existing code keeps
   compiling.
+- **The file search names the files it could not search.** `POST /files/search`
+  has a new list in its answer, `metadata.filesNotSearched`, with the run, the
+  file name and a `reason`. Before, such a file looked like a file with no
+  match. A small CSV file is searched now: the search used to find nothing in
+  it. This holds on every `FileFeed-Version`.
+- **The file search finds a value below a field of a JSON row.** In
+  `matchingFields` and `rowData` such a value has its path as its name:
+  `address.city`, and `lines.sku` for a field of the objects in a list, with the
+  list of the values that match. `fieldName` takes a path too, and `exactMatch`
+  finds one value of a list such as `["red", "blue"]`. Before, such a value was
+  not found. This holds on every `FileFeed-Version`.
 
 ### Deprecated
 - HTTP: all `/clients/*` routes when called with `FileFeed-Version:
@@ -115,8 +126,8 @@ These shipped within `2026-05-25` and are backwards compatible:
   register a workspace-level `PIPELINE_RUN_EVENT` webhook for Zapier.
 - **Schemas** are defined by a JSON Schema `definition` object (the SDK's
   legacy `fields` array is ignored by the API). Schema responses always include
-  `isActive`. Webhook signing secrets are returned only once on create and
-  never on reads.
+  `isActive`. Webhook signing secrets are returned on create and by
+  `GET /webhooks/:id/secret`, and never by the other webhook reads.
 - `@filefeed/sdk@2.5.0` published with the `documents`, `notifications`, and
   `files` resources, Zapier webhook methods, `Schema.definition`,
   `Pipeline.webhooks`, and `PipelineRun.client` / `isPipelineDeleted`.
@@ -128,6 +139,20 @@ These shipped within `2026-05-25` and are backwards compatible:
   added. Available as
   `filefeed.pipelineRuns.delta({ baseRunId, compareRunId })` in
   `@filefeed/sdk@2.7.0`.
+- **Account, arrived files, links and forwarding.** The API reference now
+  covers routes that were live without a page:
+  - `GET /account`: the user, the workspace, the plan limits, the usage, and
+    which optional features are on.
+  - `GET /storage-events` and `/storage-events/subscriptions`: the files that
+    arrived, and the webhooks that are called for them.
+  - `/storage-links`: share links and upload links.
+  - `/storage-forwarding/rules`: copy arrived files to an Amazon S3 bucket or an
+    SFTP server of your own.
+  - `GET /webhooks/:id/secret`: the signing secret of a webhook.
+
+  Storage events, links and forwarding can be off for a workspace. Their routes
+  then answer `404`, except `/storage-events/enabled`, `/storage-links/enabled`
+  and `/storage-forwarding/enabled`, which say so.
 - **Aggregated field mappings** <sub>limited availability</sub>. A pipeline
   field mapping can now combine **multiple** source columns into one target —
   `{ sources, target, delimiter? }` — joined in order by `delimiter` (default a
@@ -171,6 +196,19 @@ These shipped within `2026-05-25` and are backwards compatible:
   not there when there is no such file. For a connection that uses your own SFTP
   server, the `502` of a move that your server did not follow has the field too,
   and a file that is uploaded during the move stays at its old path there as well.
+- **A folder with a folder of its own name does not move into the folder it
+  lies in.** `POST /documents/move` from `a/b` to `a` with `overwrite: true`
+  could lose a file when `a/b` holds a folder `b` too, because `a/b/b/f.csv`
+  goes to `a/b/f.csv`, a file of the same move. Now it answers `409` with no
+  `code`, and nothing is changed. Rename the inner folder first, then send the
+  move again. The same `409` comes when there is a file and a folder at `a/b`
+  and the folder holds another file `a/b/b`, which would replace the file
+  `a/b`: rename `a/b/b` first.
+- **A move or a rename that makes a path too long answers 400.** With the
+  storage prefix of the connection, a path has at most 1,024 bytes. Before,
+  `POST /documents/move` and `POST /documents/rename` answered `500` and the
+  rename of a pipeline `502`, and a folder could be copied in part. Now nothing
+  is copied, and the message says which path is too long.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
