@@ -307,7 +307,7 @@ events:
 | `FILE_RECEIVED` | A file arrived in the folder of the pipeline and processing starts. |
 | `FILE_PROCESSED` | The run is complete and the processed data is ready to fetch. |
 | `FILE_REPROCESSED` | A file that you asked to process again is processed. |
-| `FILE_PROCESSING_FAILED` | The file could not be processed. |
+| `FILE_PROCESSING_FAILED` | The file could not be processed. For an email connection also when the message could not be: see [Why was my email rejected?](/automated-flows/email#why-was-my-email-rejected). |
 
 A webhook object in the API has the field `eventType` with the value `GENERAL`.
 That is the type of the webhook, not the `event` of a call.
