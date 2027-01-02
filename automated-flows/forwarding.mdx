@@ -1,0 +1,241 @@
+---
+title: "Forwarding"
+description: "Copy every file that arrives in a connection to your own Amazon S3 bucket, SFTP server, Azure Blob Storage container or Google Cloud Storage bucket"
+---
+
+A forwarding rule copies every new file of one connection to a place you own.
+You pick the connection and the destination. From then on each file that
+arrives is copied within a few minutes.
+
+The file keeps its path. A file that arrives as `inbox/report.csv` is written
+as `inbox/report.csv` under the prefix or the folder of the rule. A file of the
+same name at the destination is replaced.
+
+A rule copies the files that arrive after it is added. A copy that fails is
+tried again: 10 attempts in all, over about 4 hours.
+
+<Note>
+  `GET /storage-forwarding/enabled` answers with `"enabled": true` when
+  forwarding is on for your workspace. When the value is `false`, the other
+  forwarding routes answer 404.
+</Note>
+
+## Set it up
+
+<Tabs>
+  <Tab title="Dashboard">
+
+1. Open **Activity**. In the box **Forwarding** choose **Add forwarding rule**.
+2. Give the rule a name and pick the hosted SFTP connection whose files you want copied.
+3. Pick the destination and fill in its fields. Each destination is described below.
+4. Press **Save and test**. FileFeed saves the rule, writes a small test file to the destination and shows the result. [Test a destination](#test-a-destination) says what the test does.
+
+  </Tab>
+  <Tab title="API">
+
+Create the rule. Send the block that belongs to `destinationType`: `s3`,
+`sftp`, `azureBlob` or `gcs`.
+
+```bash
+curl -s -X POST https://api.sftpsync.io/storage-forwarding/rules \
+  -H "X-API-Key: $API_KEY" -H "content-type: application/json" \
+  -d '{
+    "name": "Copy to our data lake",
+    "connectionId": "<connection id>",
+    "destinationType": "AZURE_BLOB",
+    "azureBlob": {
+      "accountName": "acmedatalake",
+      "container": "incoming-files",
+      "prefix": "filefeed/payroll",
+      "sasToken": "<SAS token>"
+    }
+  }'
+```
+
+Test it. The answer says whether the destination took the test file.
+
+```bash
+curl -s -X POST https://api.sftpsync.io/storage-forwarding/rules/<rule id>/test \
+  -H "X-API-Key: $API_KEY"
+```
+
+```json
+{ "ok": true, "code": null, "message": null, "notice": null, "durationMs": 412 }
+```
+
+  </Tab>
+  <Tab title="Assistant">
+
+With the [MCP server](/mcp-server/overview) connected, ask for it in words, for
+example: "Copy every file Acme uploads to the container incoming-files of our
+storage account acmedatalake." The assistant uses `forwarding_rules_create` and
+`forwarding_rules_test`.
+
+  </Tab>
+</Tabs>
+
+## Destinations
+
+A rule answers with the settings of its destination and never with a secret.
+A field such as `hasSasToken` says that a secret is stored. To replace a
+secret, send a new one. To keep it, leave it out. A new place for the files
+needs the secret again: see [Change a destination](#change-a-destination).
+
+### Amazon S3
+
+| Field | |
+|---|---|
+| `bucket` | Name of the bucket |
+| `region` | Region of the bucket, for example `eu-central-1` |
+| `prefix` | Optional. Files are written under this folder in the bucket |
+| `accessKeyId` | Access key ID of an IAM user |
+| `secretAccessKey` | Secret access key of that user |
+
+**Permission to grant:** `s3:PutObject` on the bucket and prefix.
+
+### SFTP server
+
+| Field | |
+|---|---|
+| `host` | DNS name or IP address of the server |
+| `port` | Optional. The default is 22 |
+| `username` | User to sign in as |
+| `password` or `privateKey` | One of the two. A private key can have a `passphrase` |
+| `remoteDir` | Optional. Files are written under this folder. The default is `/` |
+
+**Permission to grant:** the user may write files and create folders in the
+remote folder.
+
+### Azure Blob Storage
+
+| Field | |
+|---|---|
+| `accountName` | Name of the storage account, for example `acmedatalake` |
+| `container` | Name of the container |
+| `prefix` | Optional. Files are written under this folder in the container. A part that is `.` or `..`, a backslash or a control character is refused |
+| `sasToken` or `accountKey` | One of the two |
+
+**Permission to grant:** a shared access signature (SAS) for the container
+with the permissions **Create** and **Write**. With **Delete** as well, a test
+can remove its test file. Paste the SAS token, the part that starts with `sv=`.
+In place of a SAS token you can use one of the two access keys of the storage
+account. You find them under **Access keys**.
+
+### Google Cloud Storage
+
+| Field | |
+|---|---|
+| `bucket` | Name of the bucket |
+| `prefix` | Optional. Files are written under this folder in the bucket |
+| `serviceAccountKey` | The JSON key file of a service account, as text |
+
+**Permission to grant:** give the service account the role **Storage Object
+User** (`roles/storage.objectUser`) on the bucket. Then create a JSON key for
+the service account and paste the whole file.
+
+A rule answers with `clientEmail` and `projectId`, read from the key, so you
+can see which service account it uses.
+
+## Test a destination
+
+A test writes a small file named `.filefeed-forwarding-test` to the
+destination and then removes it. The answer says whether the destination took
+the file. None of your files is copied, and the rule does not change.
+
+| Destination | What the test does |
+|---|---|
+| Amazon S3 | Writes the file under the prefix, then deletes it. If the key may not delete, the test passes and the file stays in the bucket |
+| SFTP server | Writes the file to the remote folder, then deletes it. If the user may not delete, the test passes and the file stays in the folder |
+| Azure Blob Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
+| Google Cloud Storage | Writes the file under the prefix, then deletes it. If the file cannot be deleted, the test passes and `notice` says where the file is or may still be |
+
+For Azure Blob Storage and Google Cloud Storage, `notice` is `null` when the
+test file is gone. When the destination refused the delete, for example because
+the credential may not delete, `notice` says where the file is. When the delete
+got no clear answer, for example because it timed out, `notice` says where the
+file may still be. The file is safe to delete. The dashboard shows the sentence
+of `notice` next to the result.
+
+```json
+{
+  "ok": true,
+  "code": null,
+  "message": null,
+  "notice": "The test file could not be removed. It is at filefeed/payroll/.filefeed-forwarding-test in the container incoming-files. It is safe to delete.",
+  "durationMs": 530
+}
+```
+
+When the destination does not take the file, `ok` is `false`, and `code` and
+`message` say why.
+
+## Change a destination
+
+`PATCH /storage-forwarding/rules/{id}` changes only what you send. A stored
+secret stays when you leave it out, with one rule: a new place for the files
+needs the secret again, in the same request.
+
+| Destination | A new value for | needs |
+|---|---|---|
+| Amazon S3 | `bucket` or `accessKeyId` | `secretAccessKey` |
+| SFTP server | `host`, `port` or `username` | `password` or `privateKey` |
+| Azure Blob Storage | `accountName` or `container` | `sasToken` or `accountKey` |
+| Google Cloud Storage | `bucket` | `serviceAccountKey` |
+
+A prefix, the region of an S3 bucket and the remote folder of an SFTP server
+change without the secret.
+
+Without the secret the answer is 400 and nothing changes:
+
+```json
+{
+  "statusCode": 400,
+  "message": "gcs.serviceAccountKey is required when bucket changes",
+  "error": "Bad Request",
+  "code": "SECRET_REQUIRED",
+  "fields": ["gcs.serviceAccountKey"]
+}
+```
+
+`fields` names the fields to send. Where it names two, one of them is enough.
+In the dashboard the form asks for the secret as soon as you change one of
+these fields.
+
+To move a rule to another kind of destination, send `destinationType` and the
+complete block of the new kind.
+
+## See what was copied
+
+Each file a rule handles has a delivery with a status: `PENDING`,
+`IN_PROGRESS`, `SUCCEEDED`, `FAILED` or `SKIPPED`. In the dashboard choose
+**Deliveries** on the rule. With the API:
+
+```bash
+curl -s "https://api.sftpsync.io/storage-forwarding/rules/<rule id>/deliveries?status=FAILED" \
+  -H "X-API-Key: $API_KEY"
+```
+
+A failed delivery holds a code and a sentence that say why, for example
+`destination_access_denied`: "The credentials are not allowed to write to the
+destination". Correct the destination, then send the file again:
+
+```bash
+curl -s -X POST https://api.sftpsync.io/storage-forwarding/rules/<rule id>/deliveries/<delivery id>/retry \
+  -H "X-API-Key: $API_KEY"
+```
+
+## API endpoints
+
+| Method | Path | What it does |
+|---|---|---|
+| `GET` | `/storage-forwarding/enabled` | Whether forwarding is on for the workspace |
+| `GET` | `/storage-forwarding/rules` | List the rules |
+| `POST` | `/storage-forwarding/rules` | Create a rule |
+| `GET` | `/storage-forwarding/rules/{id}` | Get a rule |
+| `PATCH` | `/storage-forwarding/rules/{id}` | Rename, pause or change a rule |
+| `DELETE` | `/storage-forwarding/rules/{id}` | Delete a rule and its deliveries |
+| `POST` | `/storage-forwarding/rules/{id}/test` | Test the destination |
+| `GET` | `/storage-forwarding/rules/{id}/deliveries` | List the deliveries of a rule |
+| `POST` | `/storage-forwarding/rules/{id}/deliveries/{deliveryId}/retry` | Send a failed file again |
+
+The request and response shapes are in the [API reference](/api-reference/introduction).

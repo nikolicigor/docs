@@ -38,6 +38,7 @@
               "automated-flows/sftp",
               "automated-flows/sftp-clients",
               "automated-flows/file-arrival-webhook",
+              "automated-flows/forwarding",
               "automated-flows/addresses-and-keys",
               "automated-flows/email",
               "automated-flows/outbound",
