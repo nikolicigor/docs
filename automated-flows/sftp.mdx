@@ -489,17 +489,41 @@ Example response:
 ```json
 {
   "data": [ { "id": "123", "email": "a@b.com" } ],
-  "metadata": {
-    "pipelineRunId": "run_123",
+  "pagination": {
+    "total": 1,
     "offset": 0,
     "limit": 1000,
-    "hasMore": false
+    "returned": 1
   }
 }
 ```
 
   </Tab>
 </Tabs>
+
+Each run keeps its own rows. A feed that sends `employees.csv` every day makes
+a run a day, and each run gives back the rows of its own file. In the folder,
+`employees_processed.json` holds the rows of the newest one.
+
+When a run has no rows, the answer is a `400` with
+`code: "PROCESSED_FILE_NOT_FOUND"`: the run is still in progress, it failed
+before it made any, or its processed file was deleted. With
+`code: "PROCESSED_FILE_READ_FAILED"` the read failed on our side: try again.
+
+When you delete `employees_processed.json` in Documents or with the API, the rows
+of every run of that file name are deleted too. A delete with an SFTP client
+removes only the file in the folder: the API can still give the rows of its runs.
+
+The file that came in is not kept per run. The next `employees.csv` replaces it
+in the folder. The original file, a reprocess and the search of an older run
+then say that its file is gone, and do not take the newer one: the first two
+answer a `404` with `code: "ORIGINAL_FILE_REPLACED"`, or
+`"ORIGINAL_FILE_NOT_FOUND"` when the file was deleted or moved. To keep each
+file, give it a name of its own, for example with the date in it.
+
+Runs from before January 2, 2027, 08:22 UTC have no rows of their own: they give
+the rows of the newest file with their name. For their original file, a newer one
+is seen only when its size differs.
 
 Finding the pipeline run ID:
 - In the app: Dashboard → Pipeline Runs

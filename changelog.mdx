@@ -258,6 +258,24 @@ These shipped within `2026-05-25` and are backwards compatible:
 - **The Zapier unsubscribe route removes only Zapier subscriptions.** Before,
   `DELETE /webhooks/zapier/pipeline-run-events/unsubscribe` removed any webhook
   of the workspace. The id of another webhook is now a `404`.
+- **Each pipeline run keeps its own rows.** `GET /files/pipeline-runs/:id`, the
+  link of `/files/pipeline-runs/:id/processed` and `GET /pipeline-runs/delta`
+  used to read the newest processed file with the name of the run, so a feed
+  that sends `employees.csv` every day gave each of its runs the same rows. Now
+  a run gives its own. Runs from before this change still read the file with
+  their name. When `GET /files/pipeline-runs/:id` or `GET /files/json` cannot
+  give the rows, the `400` has a new field `code`: `PROCESSED_FILE_NOT_FOUND`
+  when there is no processed file, `PROCESSED_FILE_READ_FAILED` when the read
+  failed on our side and you can try again. A `400` without a `code` has its
+  reason in `message`.
+- **An older run no longer gets a newer file.** The link of
+  `/files/pipeline-runs/:id/original`, `POST /files/pipeline-runs/:id/reprocess`
+  and `POST /files/search` used to take the newest file with the name of the
+  run. Now they take only the file that the run read. When it was deleted, moved
+  or replaced, the first two answer `404` with the `code`
+  `ORIGINAL_FILE_NOT_FOUND` or `ORIGINAL_FILE_REPLACED`, and the search lists
+  the run in `metadata.filesNotSearched` with the reason `FILE_NOT_FOUND`. For
+  a run from before this change, a newer file is seen only when its size differs.
 
 #### Fixed in `2026-05-25`
 
@@ -265,6 +283,13 @@ These shipped within `2026-05-25` and are backwards compatible:
   list (`"[\"203.0.113.7\"]"`) and not the array of strings that this reference
   describes. Code that parses the text has to stop. On `2024-09-01` it is still
   the text. Send the `FileFeed-Version` header to be sure which one you get.
+- **A request with no version header gets the default version of the workspace.**
+  The dashboard shows that default on the **API version** page, but a request
+  with no `FileFeed-Version` header got `2024-09-01` whatever it said. Now it gets
+  the default. If yours is `2026-05-25` and you send no header, `ipWhitelist`
+  of a connection is an array and not the JSON text of one, and the `/clients`
+  routes answer with the `Deprecation` headers. To stay on the older version,
+  send `FileFeed-Version: 2024-09-01`.
 
 [Read the migration guide →](/migration/v1-to-v2)
 
@@ -292,6 +317,9 @@ receive `410 Gone`:
   "migration_url": "https://docs.filefeed.io/migration/v1-to-v2"
 }
 ```
+
+A request with no header does not get the `410`. When the default version of its
+workspace is `2024-09-01`, it gets the oldest version that is still served.
 
 ---
 

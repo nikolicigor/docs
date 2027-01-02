@@ -3,7 +3,7 @@
   "info": {
     "title": "FileFeed API",
     "version": "2026-05-25",
-    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (default `2024-09-01`; latest `2026-05-25`); this document describes the `2026-05-25` shape."
+    "description": "Official FileFeed REST API for connections, pipelines, schemas, pipeline runs, webhooks, outbound uploads, documents, files, notifications, storage events, storage links, storage forwarding, and the account. Date-based API versioning is controlled by the `FileFeed-Version` request header (latest `2026-05-25`; with no header, the default version of the workspace); this document describes the `2026-05-25` shape."
   },
   "servers": [
     { "url": "https://api.sftpsync.io" }
@@ -80,6 +80,7 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get pipeline run data (paginated)",
+        "description": "The processed rows of this run. Send `offset` or `limit` to get a page, as in the example. Without both, the answer is the plain list of all rows. Each run keeps its own rows, also when several files of the pipeline had the same name. Runs from before this rule give the rows of the newest file with their name. A delete of the `_processed.json` file in Documents or with the API deletes the rows of every run with that file name.",
         "operationId": "getPipelineRunData",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
@@ -87,7 +88,9 @@
           { "name": "limit", "in": "query", "schema": { "type": "integer", "minimum": 1, "maximum": 1000 } }
         ],
         "responses": {
-          "200": { "description": "Processed data page", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PipelineRunDataResponse" }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } }
+          "200": { "description": "A page of the rows, or the plain list of all rows when neither `offset` nor `limit` was sent", "content": { "application/json": { "schema": { "oneOf": [ { "$ref": "#/components/schemas/PipelineRunDataResponse" }, { "type": "array", "items": { "type": "object", "additionalProperties": true } } ] }, "example": { "data": [ { "id": "123", "email": "a@b.com" } ], "pagination": { "total": 1, "offset": 0, "limit": 1000, "returned": 1 } } } } },
+          "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, the run has no rows (it is still in progress, it failed before it made any, or its `_processed.json` file was deleted in Documents or with the API), and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file by pipeline run ID: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } },
+          "404": { "description": "There is no such run in this workspace.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" } } } }
         }
       }
     },
@@ -113,10 +116,12 @@
       "post": {
         "tags": ["Pipeline Runs"],
         "summary": "Reprocess a pipeline run",
+        "description": "Runs the pipeline again on the file that this run read, as a new run. When that file was deleted, moved or replaced, the answer is a 404 and nothing starts. For a run from before this rule, a newer file is seen only when its size differs.",
         "operationId": "reprocessPipelineRun",
         "parameters": [ { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } } ],
         "responses": {
-          "201": { "description": "Reprocess scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MessageResponse" }, "example": { "message": "Reprocess scheduled" } } } }
+          "201": { "description": "Reprocess scheduled", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/MessageResponse" }, "example": { "message": "File reprocessing started for pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11" } } } },
+          "404": { "description": "There is no such run in this workspace, or its file is no longer in storage. For the file, `code` says why: `ORIGINAL_FILE_NOT_FOUND`, it was deleted or moved, or `ORIGINAL_FILE_REPLACED`, another file has its name now.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The original file of pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 is no longer in storage: another file has the name \"employees.csv\" now.", "error": "Not Found", "code": "ORIGINAL_FILE_REPLACED" } } } }
         }
       }
     },
@@ -124,12 +129,14 @@
       "get": {
         "tags": ["Pipeline Runs"],
         "summary": "Get presigned URL for original file",
+        "description": "A link to the file that this run read. Open it soon: when a newer file with the same name arrives before the link expires, the link gives the newer one. For a run from before this rule, a newer file is seen only when its size differs.",
         "parameters": [
           { "name": "id", "in": "path", "required": true, "schema": { "type": "string" } },
           { "name": "expiresIn", "in": "query", "schema": { "type": "integer" } }
         ],
         "responses": {
-          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } }
+          "200": { "description": "Presigned URL", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/PresignedUrlResponse" } } } },
+          "404": { "description": "There is no such run in this workspace, or its file is no longer in storage. For the file, `code` says why: `ORIGINAL_FILE_NOT_FOUND`, it was deleted or moved, or `ORIGINAL_FILE_REPLACED`, another file has its name now.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 404, "message": "The original file of pipeline run 5e1f0c0e-8f0e-4b0e-9f57-0d3f2f3b9a11 is no longer in storage: another file has the name \"employees.csv\" now.", "error": "Not Found", "code": "ORIGINAL_FILE_REPLACED" } } } }
         }
       }
     },
@@ -487,7 +494,7 @@
       "post": { "tags": ["Documents"], "summary": "Delete multiple items", "description": "Returns the count deleted plus a per-item list of failures — a partial failure does not error. When the connection uses your own SFTP server, each item is deleted in FileFeed first and on your server second. An item in `failed` with `code: \"MIRROR_FAILED\"` is deleted in FileFeed, and your server can still have it. Send the same item again to try your server again. That also deletes what was uploaded to the path since.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteParams" } } } }, "responses": { "201": { "description": "Bulk delete result", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/BulkDeleteResult" } } } } } }
     },
     "/files/json": {
-      "get": { "tags": ["Files"], "summary": "Get a processed JSON file by name", "description": "Retrieve a processed JSON file's content, located by connection name, file name, and pipeline. Supply offset/limit to page an array file.", "parameters": [ { "name": "clientName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "The connection's display name the file belongs to." }, { "name": "fileName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "File name, without extension." }, { "name": "pipelineId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" } }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } } ], "responses": { "200": { "description": "Processed JSON file content", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonFileResponse" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
+      "get": { "tags": ["Files"], "summary": "Get a processed JSON file by name", "description": "Retrieve a processed JSON file's content, located by `clientName`, the file name, and the pipeline. When several files had the same name, this is the newest one. Supply offset/limit to page an array file.", "parameters": [ { "name": "clientName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "Not the display name of the connection. For an SFTP connection it is the `awsUserName`, for an email connection it is `email/` and the id of the connection. A name that is not in the workspace answers 404." }, { "name": "fileName", "in": "query", "required": true, "schema": { "type": "string" }, "description": "File name, without extension." }, { "name": "pipelineId", "in": "query", "required": true, "schema": { "type": "string" } }, { "name": "offset", "in": "query", "required": false, "schema": { "type": "integer" } }, { "name": "limit", "in": "query", "required": false, "schema": { "type": "integer" } } ], "responses": { "200": { "description": "Processed JSON file content", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/JsonFileResponse" } } } }, "400": { "description": "The rows could not be given. `code` says why, when it is one of two: `PROCESSED_FILE_NOT_FOUND`, there is no processed file with this name, and `PROCESSED_FILE_READ_FAILED`, the read failed on our side, so try again. Without a `code`, `message` holds the reason and the same call fails again.", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/ErrorResponse" }, "example": { "statusCode": 400, "message": "Failed to retrieve file: Error retrieving JSON file: The specified key does not exist.", "error": "Bad Request", "code": "PROCESSED_FILE_NOT_FOUND" } } } }, "404": { "$ref": "#/components/responses/NotFound" } } }
     },
     "/files/search": {
       "post": { "tags": ["Files"], "summary": "Search across processed files", "description": "Search the rows of the original files of the given pipeline runs. pipelineRunIds is required. Without a searchTerm the answer has no results. The search stops at 10 matching rows in each file.", "requestBody": { "required": true, "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchFilesParams" } } } }, "responses": { "201": { "description": "Search results", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/SearchResults" } } } } } }

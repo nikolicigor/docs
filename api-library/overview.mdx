@@ -375,7 +375,7 @@ For endpoint details and payload schemas, see the API Reference.
 
     | Method | Signature | Description |
     |---|---|---|
-    | getJson | `getJson({ clientName, fileName, pipelineId, offset?, limit? })` | Fetch a processed JSON file by name. |
+    | getJson | `getJson({ clientName, fileName, pipelineId, offset?, limit? })` | Fetch a processed JSON file by name. `clientName` is not the display name here: it is the `awsUserName` of an SFTP connection, or `email/` and the id of an email connection. |
     | search | `search({ pipelineRunIds, searchTerm?, ... })` | Search rows across processed files. |
 
     ```ts
