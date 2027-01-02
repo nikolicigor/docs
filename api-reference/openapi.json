@@ -1261,7 +1261,7 @@
         "type": "object",
         "properties": {
           "name": { "type": "string" },
-          "direction": { "type": "string", "enum": ["inbound", "outbound"], "default": "inbound", "description": "Set to \"outbound\" to create a pipeline that accepts data via the Outbound Uploads API." },
+          "direction": { "type": "string", "enum": ["inbound", "outbound"], "default": "inbound", "description": "Set to \"outbound\" to create a pipeline that accepts data via the Outbound Uploads API. This needs an SFTP connection: an email connection is refused with 400." },
           "mappings": { "$ref": "#/components/schemas/PipelineMappings" },
           "clientId": { "type": "string", "description": "Connection id this pipeline is bound to." },
           "schemaId": { "type": "string" },
@@ -1389,7 +1389,7 @@
       "InitOutboundUploadParams": {
         "type": "object",
         "properties": {
-          "connectionName": { "type": "string", "description": "The connection's human-readable name. Resolves identically for hosted and self-hosted SFTP." },
+          "connectionName": { "type": "string", "description": "The human-readable name of an SFTP connection. Resolves identically for hosted and self-hosted SFTP. An email connection is refused with 400." },
           "clientName": { "type": "string", "deprecated": true, "description": "Deprecated: use connectionName. Resolved by the connection's name." },
           "pipelineName": { "type": "string", "description": "Name of the outbound pipeline (must have direction: \"outbound\")." },
           "totalParts": { "type": "integer", "minimum": 1, "description": "Total number of parts to upload." },

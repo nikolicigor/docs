@@ -27,13 +27,15 @@ The **outbound flow** lets you push JSON data into FileFeed through the API inst
 
 Before using the outbound flow, you need:
 
-1. **A Connection** (formerly *Client*) — created in the dashboard or via API. Outbound uploads reference it by its human-readable `name`.
+1. **An SFTP Connection** (formerly *Client*) — created in the dashboard or via API. Outbound uploads reference it by its human-readable `name`.
 2. **A Schema** — defining the target data structure
 3. **An Outbound Pipeline** — with `direction: "outbound"`, linking the connection and schema with field mappings
 4. **An API key** — user-type key for authentication
 
 <Note>
 The pipeline **must** have `direction` set to `"outbound"`. Inbound pipelines will be rejected by the upload endpoints.
+
+An email connection only receives files. An outbound pipeline on one, and an upload to one, are refused with `400`.
 </Note>
 
 ## Architecture
